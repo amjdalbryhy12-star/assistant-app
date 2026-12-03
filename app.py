@@ -2,8 +2,8 @@ import streamlit as st
 
 st.set_page_config(page_title="أكاديمية الأمن السيبراني", layout="wide")
 
-st.markdown('<h1 style="text-align:right;">أكاديمية الأمن السيبراني 🛡️</h1>', unsafe_allow_html=True)
-st.markdown('<h3 style="text-align:right;">مستوى عالمي</h3>', unsafe_allow_html=True)
+st.markdown('<h2 style="text-align:right; font-size:28px;">أكاديمية الأمن السيبراني 🛡️</h2>', unsafe_allow_html=True)
+st.markdown('<p style="text-align:right; font-size:18px;">مستوى عالمي</p>', unsafe_allow_html=True)
 st.success("✅ كل المستويات مفتوحة - ادخل أي مستوى تبغاه!")
 
 menu = st.sidebar.selectbox("اختر القسم", ["🏠 الرئيسية", "📚 تعلم الأمن السيبراني", "📄 تحليل الملفات"])
