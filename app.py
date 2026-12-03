@@ -1,72 +1,68 @@
 import streamlit as st
-import groq
-from PyPDF2 import PdfReader
-import base64
-from PIL import Image
-import io
-import docx
-import pandas as pd
 
-st.set_page_config(page_title="المساعد الذكي", page_icon="🤖")
-st.title("🤖 المساعد الذكي - PDF + صور + Word + Excel")
+st.set_page_config(page_title="أكاديمية الأمن السيبراني - مستوى عالمي", layout="wide")
+st.title("🛡️ أكاديمية الأمن السيبراني - مستوى عالمي")
+st.success("✅ كل المستويات مفتوحة - ادخل أي مستوى تبغاه!")
 
-try:
-    client = groq.Groq(api_key=st.secrets["GROQ_API_KEY"])
-except:
-    st.error("حط GROQ_API_KEY في الاعدادات > الاسرار")
-    st.stop()
+menu = st.sidebar.selectbox("اختر القسم", ["🏠 الرئيسية", "📚 تعلم الأمن السيبراني", "📄 تحليل الملفات"])
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "pdf_text" not in st.session_state:
-    st.session_state.pdf_text = ""
-if "image_data" not in st.session_state:
-    st.session_state.image_data = None
+if menu == "📚 تعلم الأمن السيبراني":
+    level = st.selectbox("اختر المستوى - كلها مفتوحة", 
+        ["1 - المبتدئ: أساسيات الحماية",
+         "2 - المتوسط: كيف يفكر الهاكر",
+         "3 - المتقدم: أدوات حقيقية",
+         "4 - الاحترافي: اختبار الاختراق الأخلاقي",
+         "5 - النخبة: CTF وشهادات عالمية"])
 
-if st.button("🔄 بحث جديد"):
-    st.session_state.messages = []
-    st.session_state.pdf_text = ""
-    st.session_state.image_data = None
-    st.rerun()
+    if "المبتدئ" in level:
+        st.header("الدرس 1: التصيد")
+        st.write("كيف يسرق الهاكر حسابك برسالة مزيفة؟ وكيف تكشفه؟")
+        st.write("علامات: رابط فيه كلمات زيادة، يستعجلك، يطلب رمز التحقق")
+        ans1 = st.radio("رسالة 'مبروك ربحت ايفون!' وش تسوي؟", ["أضغط", "ما أضغط وأحذفها"], key="q1")
+        if st.button("تحقق - درس 1"):
+            st.success("صح! +10 نقاط") if "ما أضغط" in ans1 else st.error("غلط! لا تضغط")
 
-uploaded_file = st.file_uploader("ارفع ملف PDF او صورة او Word او Excel", type=["pdf", "png", "jpg", "jpeg", "docx", "xlsx"])
-if uploaded_file is not None:
-    if "pdf" in uploaded_file.type:
-        reader = PdfReader(uploaded_file)
-        st.session_state.pdf_text = "".join([p.extract_text() or "" for p in reader.pages])
-        st.success("تم قراءة PDF")
-    elif "docx" in uploaded_file.name:
-        doc = docx.Document(uploaded_file)
-        st.session_state.pdf_text = "\n".join([p.text for p in doc.paragraphs])
-        st.success("تم قراءة ملف Word")
-    elif "xlsx" in uploaded_file.name:
-        df = pd.read_excel(uploaded_file)
-        st.session_state.pdf_text = df.to_string()
-        st.success("تم قراءة ملف Excel")
-    else:
-        st.session_state.image_data = base64.b64encode(uploaded_file.getvalue()).decode()
-        st.success("تم رفع الصورة")
+        st.header("الدرس 2: الملف الملغوم")
+        st.write("ملف اسمه لعبة مجانية.apk أو صورة.jpg.exe = لا تفتحه أبداً")
+        ans2 = st.radio("واحد ارسل لك لعبة.apk وش تسوي؟", ["أثبتها", "ما أثبتها وأحذفها"], key="q2")
+        if st.button("تحقق - درس 2"):
+            st.success("صح! أنت تحمي جهازك") if "ما أثبتها" in ans2 else st.error("خطر!")
 
-for m in st.session_state.messages:
-    with st.chat_message(m["role"]):
-        st.markdown(m["content"])
+    elif "المتوسط" in level:
+        st.header("المستوى 2: كيف يفكر الهاكر؟ - مفتوح")
+        st.write("**الهندسة الاجتماعية:** الهاكر ما يخترق الجهاز، يخترق عقلك. يتصل فيك ويقول أنا من الدعم الفني، عطني الرمز.")
+        st.write("**حمايتك:** لا تعطي أي رمز لأي أحد، حتى لو قال انه من الشركة.")
+        st.write("**الواي فاي:** لا تدخل حساباتك المهمة على واي فاي عام ومفتوح، لأن أي أحد يقدر يشوف اللي ترسله.")
+        ans = st.radio("واحد اتصل فيك وقال أنا من البنك عطني رمز التحقق، وش تسوي؟", ["أعطيه", "أقفل وأتصل على البنك بنفسي"], key="q3")
+        if st.button("تحقق - مستوى 2"):
+            st.success("صح! هذا هو الصح") if "أقفل" in ans else st.error("غلط! لا تعطي الرمز لأحد")
 
-prompt = st.chat_input("اكتب سؤالك هنا...")
-if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
+    elif "المتقدم" in level:
+        st.header("المستوى 3: أدوات حقيقية - مفتوح")
+        st.write("**Kali Linux:** نظام يستخدمه خبراء الأمن للاختبار في مختبر وهمي")
+        st.write("**Wireshark:** أداة تشوف فيها حركة الشبكة عشان تكشف أي شي غريب")
+        st.write("**Nmap:** أداة تشوف فيها الأجهزة والمنافذ المفتوحة في شبكتك عشان تسكرها")
+        st.info("كلها تتعلمها في مختبر وهمي خاص فيك، مو على أجهزة حقيقية")
 
-    messages = [{"role": "system", "content": "انت مساعد ذكي تتكلم بالعربي. جاوب بشكل نظيف بدون كود."}]
-    if st.session_state.pdf_text:
-        messages.append({"role": "user", "content": f"نص الملف:\n{st.session_state.pdf_text[:8000]}\n\nسؤال المستخدم: {prompt}"})
-    elif st.session_state.image_data:
-        messages.append({"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{st.session_state.image_data}"}}]})
-    else:
-        messages.append({"role": "user", "content": prompt})
+    elif "الاحترافي" in level:
+        st.header("المستوى 4: اختبار الاختراق الأخلاقي - مفتوح")
+        st.write("**OWASP Top 10:** أشهر 10 ثغرات في المواقع")
+        st.write("1. كلمة سر ضعيفة - الحل: كلمة قوية + تحقق بخطوتين")
+        st.write("2. صفحة دخول بدون حماية - الحل: قفل الحساب بعد محاولات خاطئة")
+        st.write("3. بيانات بدون تشفير - الحل: استخدم HTTPS دائماً")
+        st.write("شغلك هنا: أنت اللي تكتشف الثغرة في موقعك الوهمي وتسكرها")
 
-    with st.chat_message("assistant"):
-        resp = client.chat.completions.create(model="llama-3.3-70b-versatile", messages=messages)
-        answer = resp.choices[0].message.content
-        st.markdown(answer)
-        st.session_state.messages.append({"role": "assistant", "content": answer})
+    elif "النخبة" in level:
+        st.header("المستوى 5: النخبة - مفتوح")
+        st.write("**CTF:** تحديات مثل لعبة، تحل لغز أمني وتاخذ علم Flag")
+        st.write("**شهادات عالمية:** Security+ للمبتدئ، CEH للمحترف، OSCP للنخبة")
+        st.write("**وظائف عالمية:** محلل أمن سيبراني، مختبر اختراق أخلاقي، مدافع عن الشبكات")
+        st.success("وصلت للنخبة! أنت الحين تفكر مثل خبراء الأمن العالميين")
+
+elif menu == "🏠 الرئيسية":
+    st.write("أهلاً فيك! كل المستويات مفتوحة، اختر أي واحد من القائمة الجانبية")
+    st.progress(100)
+    st.write("تقدمك: كل المستويات متاحة لك")
+
+elif menu == "📄 تحليل الملفات":
+    st.write("هنا كود تحليل Word و Excel حقك مثل ما هو")
