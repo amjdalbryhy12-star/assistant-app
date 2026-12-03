@@ -2,3 +2,6 @@ streamlit
 groq
 PyPDF2
 Pillow
+python-docx
+openpyxl
+pandas
