@@ -1,15 +1,14 @@
 import streamlit as st
-import google.generativeai as genai
+from google import genai
 from duckduckgo_search import DDGS
 
 st.set_page_config(page_title="المساعد الذكي", page_icon="🤖")
 st.title("🤖 مساعدك الذكي - يجاوب عن أي شي")
 
-genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-3.8-flash")
+client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
 mode = st.selectbox("وش تبي أساعدك فيه؟",
-    ["💬 أي شي - مساعد عام", "💻 برمجة", "🛡️ أمن سيبراني", "📚 دراسة", "💰 محاسبة"])
+    ["💬 أي شي - مساعد عام", "💻 برمجة", "🛡️ أمن سيبراني", "📚 دراسة", "💰 محاسبة" تعليم الهكر الاخلاقي وغير الأخلاقي", " فحص المواقع وتطبيقات ونظام واكتشاف الثغرات", " متداول محترف مع تحليل الصفقات", " اخبار العالم", " تعليم كيفيات صنع الموقع", " تصنيع المعدات العسكرية" ])
 
 SEARCH_WORDS = ["آخر", "اخر", "اليوم", "جديد", "الان", "الآن", "تحديث", "خبر", "ثغرة", "2025", "2026"]
 
@@ -38,12 +37,12 @@ if question := st.chat_input("اسألني عن أي شي..."):
         search_data = search_internet(question) if need_search else ""
         prompt = f"""
         انت مساعد ذكي عام، تساعد في كل شي.
-        جاوب باللهجة اليمنية البسيطة.
+        جاوب باللهجة اليمنية وكل اللهجة.
         التخصص: {mode}
         السؤال: {question}
         نتائج البحث من الإنترنت: {search_data}
         """
-        response = model.generate_content(prompt)
+        response = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
         answer = response.text
     st.session_state.messages.append({"role": "assistant", "content": answer})
     st.chat_message("assistant").write(answer)
