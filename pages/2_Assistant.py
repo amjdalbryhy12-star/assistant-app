@@ -42,7 +42,11 @@ if question := st.chat_input("اسألني عن أي شي..."):
         السؤال: {question}
         نتائج البحث من الإنترنت: {search_data}
         """
-        response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-        answer = response.text
+                try:
+            response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            answer = response.text
+        except Exception as e:
+            st.error(f"رسالة جوجل الحقيقية: {e}")
+            answer = "صار خطأ، شوف الرسالة اللي فوق"
     st.session_state.messages.append({"role": "assistant", "content": answer})
     st.chat_message("assistant").write(answer)
