@@ -42,7 +42,7 @@ if question := st.chat_input("اسألني عن أي شي..."):
         السؤال: {question}
         نتائج البحث من الإنترنت: {search_data}
         """
-        response = client.models.generate_content(model="gemini-3.6-flash", contents=prompt)
+        response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
         answer = response.text
     st.session_state.messages.append({"role": "assistant", "content": answer})
     st.chat_message("assistant").write(answer)
