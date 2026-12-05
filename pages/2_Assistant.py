@@ -6,7 +6,7 @@ st.set_page_config(page_title="المساعد الذكي", page_icon="🤖")
 st.title("🤖 مساعدك الذكي - يجاوب عن أي شي")
 
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-1.5-flash")
+model = genai.GenerativeModel("gemini-2.0-flash")
 
 mode = st.selectbox("وش تبي أساعدك فيه؟",
     ["💬 أي شي - مساعد عام", "💻 برمجة", "🛡️ أمن سيبراني", "📚 دراسة", "💰 محاسبة"])
