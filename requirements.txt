@@ -1,7 +1,3 @@
 streamlit
-groq
-PyPDF2
-Pillow
-python-docx
-openpyxl
-pandas
+google-generativeai
+duckduckgo-search
