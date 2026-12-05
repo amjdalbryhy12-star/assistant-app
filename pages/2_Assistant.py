@@ -43,7 +43,7 @@ if question := st.chat_input("اسألني عن أي شي..."):
         نتائج البحث من الإنترنت: {search_data}
         """
         try:
-            response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
             answer = response.text
         except Exception as e:
             st.error(f"رسالة جوجل الحقيقية: {e}")
