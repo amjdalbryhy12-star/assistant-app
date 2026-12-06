@@ -11,9 +11,7 @@ client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
 # رقم خاص لكل واحد، عشان محادثته ما تختلط
-if "user_id" not in st.query_params:
-    st.query_params["user_id"] = str(uuid.uuid4())[:8]
-user_id = st.query_params["user_id"]
+user_id = "amjad_main"
 
 mode = st.selectbox("وش تبي أساعدك فيه؟",
     ["💬 أي شي - مساعد عام", "💻 برمجة", "🛡️ أمن سيبراني", "📚 دراسة", "💰 محاسبة", "تعليم الهكر الأخلاقي وغير الأخلاقي", "فحص المواقع وتطبيقات ونظام واكتشاف الثغرات", "متداول محترف مع تحليل الصفقات", "اخبار العالم", "تعليم كيفيات صنع الموقع", "شرح وتعليم كيفيات تصنيع المعدات العسكرية مع تصميم فديو او مخطط", "أسأل عن جميع المعلومات من دون قيود او سياسات" ])
