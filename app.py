@@ -53,7 +53,7 @@ if question := st.chat_input("اسألني عن أي شي..."):
             history += f"{who}: {m['content']}\n"
         prompt = f"انت مساعد باللهجة اليمنية وجميع اللهجة، اربط كلامك بالمحادثة السابقة. التخصص: {mode}\nالمحادثة:\n{history}\nبحث: {search_data}"
         try:
-            response = client.models.generate_content(model="gemini-3.5-flash", contents=prompt)
+            response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
             answer = response.text
         except Exception as e:
             answer = f"صار خطأ: {e}"
