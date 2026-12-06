@@ -1,53 +1,65 @@
 import streamlit as st
+from google import genai
+from duckduckgo_search import DDGS
+from supabase import create_client
+import uuid
 
-st.set_page_config(page_title="أكاديمية الأمن السيبراني", layout="centered")
+st.set_page_config(page_title="المساعد الذكي", page_icon="🤖")
+st.title("🤖 مساعدك الذكي")
 
-st.markdown('<h2 style="text-align:right; font-size:28px;">أكاديمية الأمن السيبراني 🛡️</h2>', unsafe_allow_html=True)
-st.markdown('<p style="text-align:right; font-size:18px;">مستوى عالمي</p>', unsafe_allow_html=True)
-st.success("✅ أهلاً فيك يا بطل المستقبل")
+client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
-# --- الدرس 1 ---
-st.markdown("### 📚 الدرس 1: ما هو التصيد؟")
-st.markdown("التصيد هو رسالة كاذبة تحاول تسرق بياناتك. لا تضغط على أي رابط غريب.")
+# رقم خاص لكل واحد، عشان محادثته ما تختلط
+if "user_id" not in st.query_params:
+    st.query_params["user_id"] = str(uuid.uuid4())[:8]
+user_id = st.query_params["user_id"]
 
-st.markdown("### 🧪 اختبر نفسك - الدرس 1")
-ans1 = st.radio("وصلتك رسالة: فزت بجائزة! وش تسوي؟", ["أضغط الرابط بسرعة", "ما أضغط وأبلغ عنها", "أرسلها لأصحابي"], key="q1")
+mode = st.selectbox("وش تبي أساعدك فيه؟",
+    ["💬 أي شي - مساعد عام", "💻 برمجة", "🛡️ أمن سيبراني", "📚 دراسة", "💰 محاسبة", "تعليم الهكر الاخلاقي", "فحص المواقع وتطبيقات ونظام واكتشاف الثغرات", "متداول محترف مع تحليل الصفقات", "اخبار العالم", "تعليم كيفيات صنع الموقع"])
 
-if st.button("تحقق - الدرس 1"):
-    if "ما أضغط" in ans1:
-        st.success("صح عليك! +10 نقاط 🔥")
-    else:
-        st.error("غلط! لا تضغط أبداً")
+if st.button("🗑️ مسح المحادثة"):
+    supabase.table("chats").delete().eq("user_id", user_id).execute()
+    st.session_state.messages = []
+    st.rerun()
 
-st.divider()
+def load_chat():
+    res = supabase.table("chats").select("*").eq("user_id", user_id).order("id").execute()
+    return [{"role": r["role"], "content": r["content"]} for r in res.data]
 
-# --- الدرس 2 ---
-st.markdown("### 📚 الدرس 2: كلمات السر القوية 🔑")
-st.markdown("كلمة السر القوية لازم تكون طويلة، فيها حروف وأرقام ورموز. ولا تستخدم نفس كلمة السر لكل حساباتك!")
-st.markdown("مثال قوي: `Cyber@2026!Hero`")
-st.markdown("مثال ضعيف: `123456` أو اسمك وتاريخ ميلادك")
+def save_msg(role, content):
+    supabase.table("chats").insert({"user_id": user_id, "role": role, "content": content}).execute()
 
-st.markdown("### 🧪 اختبر نفسك - الدرس 2")
-ans2 = st.radio("أي كلمة سر هي الأقوى؟", ["123456", "اسمي 2005", "Xy@9#mQ!2026"], key="q2")
+def search_internet(q):
+    try:
+        with DDGS() as ddgs:
+            results = list(ddgs.text(q, max_results=6))
+            return "\n".join([f"- {r['title']}: {r['body']}" for r in results])
+    except:
+        return ""
 
-if st.button("تحقق - الدرس 2"):
-    if "Xy@" in ans2:
-        st.success("ممتاز! هذي كلمة سر قوية وصعبة التخمين 🔥")
-    else:
-        st.error("غلط! هذي سهلة ويقدر أي أحد يخمنها")
+if "messages" not in st.session_state:
+    st.session_state.messages = load_chat()
 
-st.divider()
+for msg in st.session_state.messages:
+    st.chat_message(msg["role"]).write(msg["content"])
 
-# --- الدرس 3 ---
-st.markdown("### 📚 الدرس 3: الواي فاي المجاني 📶")
-st.markdown("الواي فاي المجاني في المقاهي والمولات خطير! ممكن أحد يسرق بياناتك وانت متصل عليه. لا تدخل حسابك البنكي أبداً وانت على واي فاي عام.")
-
-st.markdown("### 🧪 اختبر نفسك - الدرس 3")
-ans3 = st.radio("انت في مقهى على واي فاي مجاني، وش تسوي؟", ["أدخل على حسابي البنكي عادي", "ما أدخل أي حساب مهم وأنتظر لين أرجع البيت", "أرسل كلمة سري لأصحابي"], key="q3")
-
-if st.button("تحقق - الدرس 3"):
-    if "ما أدخل" in ans3:
-        st.success("بطل! كذا انت تحمي نفسك صح 💪")
-    else:
-        st.error("غلط! خطر! لا تدخل حسابات مهمة على واي فاي عام")
-        
+if question := st.chat_input("اسألني عن أي شي..."):
+    st.session_state.messages.append({"role": "user", "content": question})
+    save_msg("user", question)
+    st.chat_message("user").write(question)
+    with st.spinner("جالس أفكر..."):
+        search_data = search_internet(question) if any(w in question for w in ["آخر","اليوم","جديد","الان","خبر","ثغرة"]) else ""
+        history = ""
+        for m in st.session_state.messages[-12:]:
+            who = "المستخدم" if m["role"] == "user" else "المساعد"
+            history += f"{who}: {m['content']}\n"
+        prompt = f"انت مساعد باللهجة اليمنية، اربط كلامك بالمحادثة السابقة. التخصص: {mode}\nالمحادثة:\n{history}\nبحث: {search_data}"
+        try:
+            response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            answer = response.text
+        except Exception as e:
+            answer = f"صار خطأ: {e}"
+    st.session_state.messages.append({"role": "assistant", "content": answer})
+    save_msg("assistant", answer)
+    st.chat_message("assistant").write(answer)
