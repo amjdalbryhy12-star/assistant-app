@@ -35,12 +35,21 @@ if question := st.chat_input("اسألني عن أي شي..."):
     with st.spinner("جالس أفكر وأبحث لك..."):
         need_search = any(w in question for w in SEARCH_WORDS)
         search_data = search_internet(question) if need_search else ""
+
+        # هنا السر: نبني تاريخ المحادثة كامل عشان يربط الكلام
+        history = ""
+        for m in st.session_state.messages[-12:]:
+            who = "المستخدم" if m["role"] == "user" else "المساعد"
+            history += f"{who}: {m['content']}\n"
+
         prompt = f"""
-        انت مساعد ذكي عام، تساعد في كل شي.
-        جاوب باللهجة اليمنية وكل اللهجة.
+        انت مساعد ذكي عام، تتكلم باللهجة اليمنية.
+        تذكر المحادثة السابقة واربط كلامك فيها، ولا تنسى اللي قاله المستخدم قبل.
         التخصص: {mode}
-        السؤال: {question}
+        تاريخ المحادثة:
+        {history}
         نتائج البحث من الإنترنت: {search_data}
+        جاوب على آخر رسالة بناء على كل اللي فوق.
         """
         try:
             response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
