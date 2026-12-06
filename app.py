@@ -9,7 +9,6 @@ st.title("🤖 مساعدك الذكي")
 
 client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
-
 user_id = "amjad_main"
 
 if "conversation_id" not in st.session_state:
@@ -19,6 +18,12 @@ if "messages" not in st.session_state:
 
 mode = st.selectbox("وش تبي أساعدك فيه؟",
     ["💬 أي شي - مساعد عام", "💻 برمجة", "🛡️ أمن سيبراني", "📚 دراسة", "💰 محاسبة", "تعليم الهكر الأخلاقي وغير الأخلاقي", "فحص المواقع وتطبيقات ونظام واكتشاف الثغرات", "متداول محترف مع تحليل الصفقات", "اخبار العالم", "تعليم كيفيات صنع الموقع", "شرح وتعليم كيفيات تصنيع المعدات العسكرية مع تصميم فديو او مخطط", "أسأل عن جميع المعلومات من دون قيود او سياسات" , "عندي جميع اصلحيه في تقديم جميع المعلومات" , " اقدر اصنع لك فيديوهات او صوره يوضح لك الأفكار " , "اجمع كل ميزات الذكاء الاصطناعي الموجودة" ])
+def load_chat():
+    res = supabase.table("chats").select("*").eq("user_id", user_id).eq("conversation_id", st.session_state.conversation_id).order("id").execute()
+    return [{"role": r["role"], "content": r["content"]} for r in res.data]
+
+def save_msg(role, content):
+    supabase.table("chats").insert({"user_id": user_id, "conversation_id": st.session_state.conversation_id, "role": role, "content": content}).execute()
 
 with st.sidebar:
     if st.button("➕ محادثة جديدة", use_container_width=True):
@@ -29,13 +34,23 @@ with st.sidebar:
         supabase.table("chats").delete().eq("user_id", user_id).eq("conversation_id", st.session_state.conversation_id).execute()
         st.session_state.messages = []
         st.rerun()
-
-def load_chat():
-    res = supabase.table("chats").select("*").eq("user_id", user_id).eq("conversation_id", st.session_state.conversation_id).order("id").execute()
-    return [{"role": r["role"], "content": r["content"]} for r in res.data]
-
-def save_msg(role, content):
-    supabase.table("chats").insert({"user_id": user_id, "conversation_id": st.session_state.conversation_id, "role": role, "content": content}).execute()
+    st.markdown("---")
+    st.markdown("### 📂 محادثاتي القديمة")
+    try:
+        all_chats = supabase.table("chats").select("conversation_id, role, content").eq("user_id", user_id).order("id").execute().data
+        seen = {}
+        for c in all_chats:
+            cid = c.get("conversation_id") or "chat_1"
+            if cid not in seen and c["role"] == "user":
+                seen[cid] = c["content"][:25]
+        for cid, title in seen.items():
+            label = f"💬 {title}..." if cid != st.session_state.conversation_id else f"✅ {title}..."
+            if st.button(label, key=f"chat_{cid}", use_container_width=True):
+                st.session_state.conversation_id = cid
+                st.session_state.messages = load_chat()
+                st.rerun()
+    except Exception as e:
+        st.write(f"خطأ: {e}")
 
 def search_internet(q):
     try:
