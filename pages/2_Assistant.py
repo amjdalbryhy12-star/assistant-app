@@ -199,18 +199,18 @@ with tab4:
                     components.html(html_code, height=600, scrolling=True)
                     st.download_button("حمل الموقع", data=html_code, file_name="like-link.html", mime="text/html")
             else:
-                r = client.models.generate_content(model="gemini-2.0-flash", contents=f"اشرح باللهجة اليمنية كيف صمموا هذا الرابط: {link_input} معلومات: {info}")
+                r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"اشرح باللهجة اليمنية كيف صمموا هذا الرابط: {link_input} معلومات: {info}")
                 st.write(r.text)
         else: st.warning("الصق الرابط أولا")
 
 # 5 - سيناريو فيديو
 with tab5:
     st.header("🎬 سيناريو فيديو")
-    st.write("اكتب فكرة الفيديو، وبعطيك سيناريو جاهز لـ CapCut - لأن توليد الفيديو المباشر ما يشتغل على المجاني")
+    st.write("اكتب فكرة الفيديو، وبعطيك سيناريو جاهز لـ CapCut - لأن توليد الفيديو المباشر عادي يشتغل على المجاني")
     vp = st.text_area("وش فكرة الفيديو؟", key="video_prompt")
     if st.button("اصنع السيناريو", use_container_width=True):
         if vp.strip():
-            r = client.models.generate_content(model="gemini-2.0-flash", contents=f"اصنع سيناريو فيديو كامل لفكرة: {vp}. قسمه: العنوان، المشاهد، النص، الموسيقى، الهاشتاقات")
+            r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"اصنع سيناريو فيديو كامل لفكرة: {vp}. قسمه: العنوان، المشاهد، النص، الموسيقى، الهاشتاقات")
             st.write(r.text)
         else: st.warning("اكتب فكرة الفيديو")
 
