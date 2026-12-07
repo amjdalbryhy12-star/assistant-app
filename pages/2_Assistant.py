@@ -92,7 +92,7 @@ with tab1:
         st.session_state.messages.append({"role":"user","content":q})
         save_msg("user", q)
         show_bubble("user", q)
-        r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"أنت مساعد في وضع: {mode}. أجب باللهجة العربية واليمنية وجميع اللهجات مرتب. معلومات من الانترنت: {extra}. سؤال: {q}")
+        r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"أنت مساعد في وضع: {mode}. أجب بالغة العربية مرتب. معلومات من الانترنت: {extra}. سؤال: {q}")
         st.session_state.messages.append({"role":"assistant","content":r.text})
         save_msg("assistant", r.text)
         show_bubble("assistant", r.text)
