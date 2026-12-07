@@ -34,7 +34,7 @@ def show_bubble(role, content):
 def build_website(idea):
     with st.spinner("جالس أبني لك الموقع..."):
         prompt = f"فكرة المستخدم: {idea} . اصنع موقع كامل بملف HTML واحد، عربي RTL، متجاوب مع الجوال، مع CSS و JavaScript داخل نفس الملف. أرجع: ---HTML--- [كود HTML كامل]"
-        r = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
+        r = client.models.generate_content(model="gemini-3.5-flash", contents=prompt)
         txt = r.text
         if "---HTML---" in txt:
             improve, html_code = txt.split("---HTML---", 1)
@@ -66,7 +66,7 @@ with tab1:
         st.session_state.messages.append({"role":"user","content":q})
         save_msg("user", q)
         show_bubble("user", q)
-        r = client.models.generate_content(model="gemini-2.0-flash", contents=f"أنت مساعد في وضع: {mode}. أجب باللهجة اليمنية بشكل مرتب. سؤال المستخدم: {q}")
+        r = client.models.generate_content(model="gemini-3.5-flash", contents=f"أنت مساعد في وضع: {mode}. أجب باللهجة اليمنية بشكل مرتب. سؤال المستخدم: {q}")
         st.session_state.messages.append({"role":"assistant","content":r.text})
         save_msg("assistant", r.text)
         show_bubble("assistant", r.text)
@@ -92,7 +92,7 @@ with tab2:
     if st.button("اصنع لي الموقع الحين", use_container_width=True):
         if file_img is not None:
             with st.spinner("جالس أصمم مثل الصورة..."):
-                r = client.models.generate_content(model="gemini-2.0-flash", contents=["اصنع موقع HTML كامل بنفس تصميم هذي الصورة. أرجع: ---HTML--- [كود HTML كامل]", file_img])
+                r = client.models.generate_content(model="gemini-3.5-flash", contents=["اصنع موقع HTML كامل بنفس تصميم هذي الصورة. أرجع: ---HTML--- [كود HTML كامل]", file_img])
                 txt = r.text
                 html_code = txt.split("---HTML---",1)[1] if "---HTML---" in txt else txt
                 html_code = html_code.replace("```html","").replace("```","").strip()
@@ -124,10 +124,10 @@ with tab3:
             if uploaded.name.endswith(".pdf"):
                 reader = PyPDF2.PdfReader(uploaded)
                 text = "\n".join([p.extract_text() or "" for p in reader.pages[:5]])
-                r = client.models.generate_content(model="gemini-2.0-flash", contents=f"لخص هذا النص بالعربي بشكل مرتب:\n{text[:8000]}")
+                r = client.models.generate_content(model="gemini-3.5-flash", contents=f"لخص هذا النص بالعربي بشكل مرتب:\n{text[:8000]}")
                 st.write(r.text)
             elif uploaded.type.startswith("image"):
-                r = client.models.generate_content(model="gemini-2.0-flash", contents=["اشرح هذي الصورة بالعربي", Image.open(uploaded)])
+                r = client.models.generate_content(model="gemini-3.5-flash", contents=["اشرح هذي الصورة بالعربي", Image.open(uploaded)])
                 st.write(r.text)
             elif uploaded.name.lower().endswith((".mp3","wav")):
                 with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
@@ -137,7 +137,7 @@ with tab3:
                 while aud.state.name == "PROCESSING":
                     time.sleep(2)
                     aud = client.files.get(name=aud.name)
-                r = client.models.generate_content(model="gemini-2.0-flash", contents=["فرغ هذا الصوت نصيا بالعربي", aud])
+                r = client.models.generate_content(model="gemini-3.5-flash", contents=["فرغ هذا الصوت نصيا بالعربي", aud])
                 st.write(r.text)
             else:
                 st.info("ارفع PDF أو صورة أو صوت للتحليل")
@@ -157,7 +157,7 @@ with tab4:
                     components.html(html_code, height=600, scrolling=True)
                     st.download_button("حمل الموقع", data=html_code, file_name="like-link.html", mime="text/html")
             else:
-                r = client.models.generate_content(model="gemini-2.0-flash", contents=f"اشرح باللهجة اليمنية كيف صمموا هذا الرابط: {link_input} معلومات: {info}")
+                r = client.models.generate_content(model="gemini-3.5-flash", contents=f"اشرح باللهجة اليمنية كيف صمموا هذا الرابط: {link_input} معلومات: {info}")
                 st.write(r.text)
         else:
             st.warning("الصق الرابط أولا")
@@ -169,7 +169,7 @@ with tab5:
     vp = st.text_area("وش فكرة الفيديو؟", key="video_prompt")
     if st.button("اصنع السيناريو", use_container_width=True):
         if vp.strip():
-            r = client.models.generate_content(model="gemini-2.0-flash", contents=f"اصنع سيناريو فيديو كامل لفكرة: {vp}. قسمه: العنوان، المشاهد، النص، الموسيقى، الهاشتاقات")
+            r = client.models.generate_content(model="gemini-3.5-flash", contents=f"اصنع سيناريو فيديو كامل لفكرة: {vp}. قسمه: العنوان، المشاهد، النص، الموسيقى، الهاشتاقات")
             st.write(r.text)
         else:
             st.warning("اكتب فكرة الفيديو")
