@@ -1,4 +1,4 @@
- import streamlit as st
+import streamlit as st
 from google import genai
 from duckduckgo_search import DDGS
 from supabase import create_client
