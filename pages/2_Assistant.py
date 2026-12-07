@@ -48,7 +48,7 @@ def show_bubble(role, content, reply_to=None, reply_role=None):
     st.markdown(f'<div class="{cls}">{reply_html}{h.escape(content)}</div>', unsafe_allow_html=True)
 def build_website(idea):
     with st.spinner("جالس أبني لك الموقع..."):
-        r = client.models.generate_content(model="gemini-2.0-flash", contents=f"فكرة المستخدم: {idea} . اصنع موقع كامل بملف HTML واحد، عربي RTL، متجاوب مع الجوال. أرجع: ---HTML--- [كود HTML كامل]")
+        r = client.models.generate_content(model="gemini-3.8-flash-lite", contents=f"فكرة المستخدم: {idea} . اصنع موقع كامل بملف HTML واحد، عربي RTL، متجاوب مع الجوال. أرجع: ---HTML--- [كود HTML كامل]")
         txt = r.text
         improve, html_code = txt.split("---HTML---",1) if "---HTML---" in txt else (txt, "")
         return improve, html_code.replace("```html","").replace("```","").strip()
@@ -92,7 +92,7 @@ with tab1:
         st.session_state.messages.append({"role":"user","content":q})
         save_msg("user", q)
         show_bubble("user", q)
-        r = client.models.generate_content(model="gemini-2.0-flash", contents=f"أنت مساعد في وضع: {mode}. أجب باللهجة اليمنية مرتب. معلومات من الانترنت: {extra}. سؤال: {q}")
+        r = client.models.generate_content(model="gemini-3.8-flash-lite", contents=f"أنت مساعد في وضع: {mode}. أجب باللهجة اليمنية مرتب. معلومات من الانترنت: {extra}. سؤال: {q}")
         st.session_state.messages.append({"role":"assistant","content":r.text})
         save_msg("assistant", r.text)
         show_bubble("assistant", r.text)
@@ -123,7 +123,7 @@ with tab2:
     if st.button("اصنع لي الموقع الحين", use_container_width=True):
         if file_img is not None:
             with st.spinner("جالس أصمم مثل الصورة..."):
-                r = client.models.generate_content(model="gemini-2.0-flash", contents=["اصنع موقع HTML كامل بنفس تصميم هذي الصورة. أرجع: ---HTML--- [كود HTML كامل]", file_img])
+                r = client.models.generate_content(model="gemini-3.8-flash-lite", contents=["اصنع موقع HTML كامل بنفس تصميم هذي الصورة. أرجع: ---HTML--- [كود HTML كامل]", file_img])
                 txt = r.text
                 html_code = txt.split("---HTML---",1)[1] if "---HTML---" in txt else txt
                 html_code = html_code.replace("```html","").replace("```","").strip()
@@ -157,16 +157,16 @@ with tab3:
                 aud = client.files.upload(file=path)
                 while aud.state.name == "PROCESSING":
                     time.sleep(2); aud = client.files.get(name=aud.name)
-                r = client.models.generate_content(model="gemini-2.0-flash", contents=["فرغ هذا الصوت نصيا بالعربي", aud])
+                r = client.models.generate_content(model="gemini-3.8-flash-lite", contents=["فرغ هذا الصوت نصيا بالعربي", aud])
                 st.write(r.text)
             elif uploaded is not None:
                 if uploaded.name.endswith(".pdf"):
                     reader = PyPDF2.PdfReader(uploaded)
                     text = "\n".join([p.extract_text() or "" for p in reader.pages[:5]])
-                    r = client.models.generate_content(model="gemini-2.0-flash", contents=f"لخص هذا النص بالعربي:\n{text[:8000]}")
+                    r = client.models.generate_content(model="gemini-3.8-flash", contents=f"لخص هذا النص بالعربي:\n{text[:8000]}")
                     st.write(r.text)
                 elif uploaded.type.startswith("image"):
-                    r = client.models.generate_content(model="gemini-2.0-flash", contents=["اشرح هذي الصورة بالعربي", Image.open(uploaded)])
+                    r = client.models.generate_content(model="gemini-3.8-flash-lite", contents=["اشرح هذي الصورة بالعربي", Image.open(uploaded)])
                     st.write(r.text)
                 elif uploaded.name.lower().endswith((".mp3","wav")):
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
@@ -174,13 +174,13 @@ with tab3:
                     aud = client.files.upload(file=path)
                     while aud.state.name == "PROCESSING":
                         time.sleep(2); aud = client.files.get(name=aud.name)
-                    r = client.models.generate_content(model="gemini-2.0-flash", contents=["فرغ هذا الصوت نصيا بالعربي", aud])
+                    r = client.models.generate_content(model="gemini-3.8-flash-lite", contents=["فرغ هذا الصوت نصيا بالعربي", aud])
                     st.write(r.text)
                 elif uploaded.name.lower().endswith((".mp4","mov","webm")):
                     st.info("الفيديو تم رفعه، اكتب في الدردشة وش تبي أحلل فيه")
                 else:
                     text = uploaded.read().decode("utf-8", errors="ignore")[:8000]
-                    r = client.models.generate_content(model="gemini-2.0-flash", contents=f"لخص هذا النص:\n{text}")
+                    r = client.models.generate_content(model="gemini-3.8-flash-lite", contents=f"لخص هذا النص:\n{text}")
                     st.write(r.text)
             else: st.warning("ارفع ملف أو سجل صوت أولا")
 
@@ -199,7 +199,7 @@ with tab4:
                     components.html(html_code, height=600, scrolling=True)
                     st.download_button("حمل الموقع", data=html_code, file_name="like-link.html", mime="text/html")
             else:
-                r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"اشرح باللهجة اليمنية كيف صمموا هذا الرابط: {link_input} معلومات: {info}")
+                r = client.models.generate_content(model="gemini-3.8-flash-lite", contents=f"اشرح باللهجة اليمنية كيف صمموا هذا الرابط: {link_input} معلومات: {info}")
                 st.write(r.text)
         else: st.warning("الصق الرابط أولا")
 
