@@ -1,4 +1,7 @@
 streamlit
 google-genai
-supabase
 duckduckgo-search
+supabase
+gTTS
+PyPDF2
+Pillow
