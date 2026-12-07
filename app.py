@@ -286,4 +286,4 @@ elif uploaded is not None:
 if file_img is not None:
     st.markdown("### 🎨 تبي أصمم لك موقع مثل هذي الصورة؟")
     if st.button("🎨 صمم لي موقع مثل هذي الصورة بالضبط", use_container_width=True):
-        with st.spinner("🎨 جالس أقرأ ا
+        with st.spinner("جالس اقرا الصورة واصمم لك مثلها...")
