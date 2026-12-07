@@ -114,7 +114,7 @@ with tab2:
     with col2:
         st.write("أو ارفع صورة")
         up_img = st.file_uploader("ارفع صورة", type=["png","jpg","jpeg"], key="web_img")
-    idea = st.text_area("وش فكرتك؟", placeholder=مثال: موقع جامعة  ", key="web_idea")
+idea = st.text_area("وش فكرتك للموقع؟", placeholder="مثال: موقع تسجيل جامعي", key="web_idea")
     file_img = None
     if cam is not None:
         file_img = Image.open(cam); st.image(file_img, width=300)
