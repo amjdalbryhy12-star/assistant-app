@@ -92,7 +92,7 @@ with tab1:
         st.session_state.messages.append({"role":"user","content":q})
         save_msg("user", q)
         show_bubble("user", q)
-        r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"أنت مساعد في وضع: {mode}. أجب باللهجة اليمنية مرتب. معلومات من الانترنت: {extra}. سؤال: {q}")
+        r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"أنت مساعد في وضع: {mode}. أجب باللهجة العربية واليمنية وجميع اللهجات مرتب. معلومات من الانترنت: {extra}. سؤال: {q}")
         st.session_state.messages.append({"role":"assistant","content":r.text})
         save_msg("assistant", r.text)
         show_bubble("assistant", r.text)
@@ -114,7 +114,7 @@ with tab2:
     with col2:
         st.write("أو ارفع صورة")
         up_img = st.file_uploader("ارفع صورة", type=["png","jpg","jpeg"], key="web_img")
-    idea = st.text_area("وش فكرتك؟", placeholder="مثال: موقع لبيع شيولات في اليمن", key="web_idea")
+    idea = st.text_area("وش فكرتك؟", placeholder=مثال: موقع جامعة  ", key="web_idea")
     file_img = None
     if cam is not None:
         file_img = Image.open(cam); st.image(file_img, width=300)
@@ -135,7 +135,7 @@ with tab2:
             if html_code:
                 components.html(html_code, height=600, scrolling=True)
                 st.download_button("حمل الموقع", data=html_code, file_name="website.html", mime="text/html")
-        else: st.warning("ارفع صورة أو اكتب فكرتك")
+        else: st.warning("ارفع صورة اوفديو أو اكتب فكرتك")
 
 # 3 - حلل ملف - فيديو وصوت هنا
 with tab3:
@@ -188,7 +188,7 @@ with tab3:
 with tab4:
     st.header("🔗 حلل رابط")
     link_input = st.text_input("الصق الرابط هنا:", placeholder="https://example.com")
-    link_q = st.selectbox("وش تبي؟", ["اشرح لي كيف صمموا هذا الموقع", "صمم لي موقع مثله بالضبط", "اشرح + صمم مثله"])
+    link_q = st.selectbox("وش تبي؟", ["طلع ابواب او الثغرات اللي يقدر الهكر يخترق منها  الربط او الموقع وكيفية التعامل معها وكيفية الهاكر يخترق", "اشرح لي كيف صمموا هذا الموقع", "صمم لي موقع مثله بالضبط", "اشرح + صمم مثله"])
     if st.button("حلل الرابط الحين", use_container_width=True):
         if link_input.strip():
             info = fetch_link_info(link_input)
