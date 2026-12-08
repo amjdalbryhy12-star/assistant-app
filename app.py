@@ -54,6 +54,20 @@ user_id = "amjad_main"
 
 mode = st.selectbox("وش تبي أساعدك فيه؟", ["أي شي - مساعد عام","مساعد مخصص GPT","برمجة","أمن سيبراني دفاعي وحماية المواقع","دراسة","محاسبة","اخبار العالم","تعليم كيفية صنع المواقع"])
 
+# ===== دالة توليد مع إعادة محاولة - تحل مشكلة 503 =====
+def ask_gemini(contents):
+    models = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash-lite"]
+    for m in models:
+        for attempt in range(2):
+            try:
+                return client.models.generate_content(model=m, contents=contents)
+            except Exception as e:
+                if "503" in str(e) or "UNAVAILABLE" in str(e) or "overloaded" in str(e).lower():
+                    time.sleep(4)
+                    continue
+                raise e
+    return None
+
 def load_chat():
     res = supabase.table("chats").select("*").eq("user_id", user_id).eq("conversation_id", st.session_state.conversation_id).order("id").execute()
     return [{"role": r["role"], "content": r["content"]} for r in res.data]
@@ -70,7 +84,8 @@ def show_bubble(role, content):
     icon = "" if role=="user" else "🤖 "
     st.markdown(f'<div class="{cls}">{icon}{h.escape(content)}</div>', unsafe_allow_html=True)
 def build_website(idea):
-    r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"فكرة: {idea}. اصنع موقع كامل بملف HTML واحد، عربي RTL، متجاوب. أرجع: ---HTML--- [كود]")
+    r = ask_gemini(f"فكرة: {idea}. اصنع موقع كامل بملف HTML واحد، عربي RTL، متجاوب. أرجع: ---HTML--- [كود]")
+    if r is None: return ""
     txt = r.text; html_code = txt.split("---HTML---",1)[1] if "---HTML---" in txt else txt
     return html_code.replace("```html","").replace("```","").strip()
 def search_internet(q):
@@ -90,7 +105,6 @@ if not st.session_state.messages: st.session_state.messages = load_chat()
 
 tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs(["💬 دردشة","🎨 صمم موقع","📄 حلل ملف","🔗 حلل رابط","🎬 سيناريو فيديو","🖼️ توليد صور","🔍 بحث عميق","📚 NotebookLM","📊 مستندات"])
 
-# ===== دردشة - عرض فقط، بدون chat_input داخلها عشان ما يتكرر =====
 with tab1:
     for msg in st.session_state.messages:
         show_bubble(msg["role"], msg["content"])
@@ -103,11 +117,16 @@ with tab2:
     if st.button("اصنع لي الموقع الحين", use_container_width=True, key="btn_web"):
         file_img = Image.open(cam) if cam is not None else (Image.open(up_img) if up_img is not None else None)
         if file_img is not None:
-            r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=["اصنع موقع HTML كامل بنفس تصميم هذي الصورة. أرجع: ---HTML--- [كود]", file_img])
-            html_code = r.text.split("---HTML---",1)[1].replace("```html","").replace("```","").strip() if "---HTML---" in r.text else r.text
-            components.html(html_code, height=600, scrolling=True); st.download_button("حمل الموقع", data=html_code, file_name="website.html", mime="text/html")
+            r = ask_gemini(["اصنع موقع HTML كامل بنفس تصميم هذي الصورة. أرجع: ---HTML--- [كود]", file_img])
+            if r:
+                html_code = r.text.split("---HTML---",1)[1].replace("```html","").replace("```","").strip() if "---HTML---" in r.text else r.text
+                components.html(html_code, height=600, scrolling=True); st.download_button("حمل الموقع", data=html_code, file_name="website.html", mime="text/html")
+            else: st.warning("السيرفر مضغوط، جرب بعد دقيقة")
         elif idea.strip():
-            html_code = build_website(idea); components.html(html_code, height=600, scrolling=True); st.download_button("حمل الموقع", data=html_code, file_name="website.html", mime="text/html")
+            html_code = build_website(idea)
+            if html_code:
+                components.html(html_code, height=600, scrolling=True); st.download_button("حمل الموقع", data=html_code, file_name="website.html", mime="text/html")
+            else: st.warning("السيرفر مضغوط، جرب بعد دقيقة")
         else: st.warning("ارفع صورة أو اكتب فكرتك")
 
 with tab3:
@@ -121,16 +140,16 @@ with tab3:
                 with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp: tmp.write(voice_msg.getvalue()); path=tmp.name
                 aud = client.files.upload(file=path)
                 while aud.state.name=="PROCESSING": time.sleep(2); aud=client.files.get(name=aud.name)
-                r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=["فرغ هذا الصوت نصيا بالعربي", aud]); st.write(r.text)
+                r = ask_gemini(["فرغ هذا الصوت نصيا بالعربي", aud]); st.write(r.text if r else "السيرفر مضغوط، جرب بعد دقيقة")
             elif uploaded is not None:
                 if uploaded.name.endswith(".pdf"):
                     reader = PyPDF2.PdfReader(uploaded); text="\n".join([p.extract_text() or "" for p in reader.pages[:5]])
-                    r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"لخص هذا النص بالعربي، مع تذكر المحادثة السابقة:\n{get_history()}\nالنص:\n{text[:8000]}"); st.write(r.text)
+                    r = ask_gemini(f"لخص هذا النص بالعربي، مع تذكر المحادثة:\n{get_history()}\nالنص:\n{text[:8000]}"); st.write(r.text if r else "السيرفر مضغوط")
                 elif uploaded.type.startswith("image"):
-                    r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=["اشرح هذي الصورة بالعربي", Image.open(uploaded)]); st.write(r.text)
+                    r = ask_gemini(["اشرح هذي الصورة بالعربي", Image.open(uploaded)]); st.write(r.text if r else "السيرفر مضغوط")
                 else:
                     text = uploaded.read().decode("utf-8", errors="ignore")[:8000]
-                    r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"لخص هذا النص:\n{text}"); st.write(r.text)
+                    r = ask_gemini(f"لخص هذا النص:\n{text}"); st.write(r.text if r else "السيرفر مضغوط")
             else: st.warning("ارفع ملف أو سجل صوت أولا")
 
 with tab4:
@@ -143,7 +162,7 @@ with tab4:
             if "صمم" in link_q:
                 html_code = build_website(f"صمم موقع مثل: {link_input} معلومات: {info}"); components.html(html_code, height=600, scrolling=True); st.download_button("حمل الموقع", data=html_code, file_name="like-link.html", mime="text/html")
             else:
-                r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"اشرح باليمنية كيف صمموا هذا الرابط وكيف أحمي موقعي: {link_input} معلومات: {info}"); st.write(r.text)
+                r = ask_gemini(f"اشرح باليمنية كيف صمموا هذا الرابط وكيف أحمي موقعي: {link_input} معلومات: {info}"); st.write(r.text if r else "السيرفر مضغوط")
         else: st.warning("الصق الرابط أولا")
 
 with tab5:
@@ -151,7 +170,7 @@ with tab5:
     vp = st.text_area("وش فكرة الفيديو؟", key="video_prompt")
     if st.button("اصنع السيناريو", use_container_width=True, key="btn_video"):
         if vp.strip():
-            r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"اصنع سيناريو فيديو كامل لفكرة: {vp}. قسمه: العنوان، المشاهد، النص، الموسيقى، الهاشتاقات"); st.write(r.text)
+            r = ask_gemini(f"اصنع سيناريو فيديو كامل لفكرة: {vp}. قسمه: العنوان، المشاهد، النص، الموسيقى، الهاشتاقات"); st.write(r.text if r else "السيرفر مضغوط")
         else: st.warning("اكتب فكرة الفيديو")
 
 with tab6:
@@ -161,10 +180,12 @@ with tab6:
         if img_prompt.strip():
             with st.spinner("جالس أولد الصورة..."):
                 try:
-                    r = client.models.generate_content(model="gemini-2.5-flash-image", contents=f"Generate image: {img_prompt}, high quality")
-                    for part in r.candidates[0].content.parts:
-                        if part.inline_data is not None:
-                            img = Image.open(io.BytesIO(part.inline_data.data)); st.image(img); st.success("تم!")
+                    r = ask_gemini(f"Generate image: {img_prompt}, high quality")
+                    if r:
+                        for part in r.candidates[0].content.parts:
+                            if part.inline_data is not None:
+                                img = Image.open(io.BytesIO(part.inline_data.data)); st.image(img); st.success("تم!")
+                    else: st.warning("السيرفر مضغوط، جرب بعد دقيقة")
                 except Exception as e: st.error(f"جرب مرة ثانية: {e}")
         else: st.warning("اكتب وصف الصورة")
 
@@ -175,7 +196,7 @@ with tab7:
         if deep_q.strip():
             with st.spinner("جالس أبحث في مصادر كثيرة..."):
                 info = search_internet(deep_q)
-                r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"سوي تقرير بحث عميق كامل عن: {deep_q}. استخدم هذي المصادر: {info}. قسمه: مقدمة، مقارنة، جداول، خلاصة، مصادر"); st.write(r.text)
+                r = ask_gemini(f"سوي تقرير بحث عميق كامل عن: {deep_q}. استخدم هذي المصادر: {info}. قسمه: مقدمة، مقارنة، جداول، خلاصة، مصادر"); st.write(r.text if r else "السيرفر مضغوط")
         else: st.warning("اكتب موضوع البحث")
 
 with tab8:
@@ -189,7 +210,7 @@ with tab8:
     nb_q = st.text_input("اسأل من ملفك:")
     if st.button("اسأل من ملفي", key="btn_nb"):
         if st.session_state.notebook_text and nb_q.strip():
-            r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"جاوب فقط من هذا النص، ولا تجيب من برا: {st.session_state.notebook_text[:8000]}. سؤال: {nb_q}"); st.write(r.text)
+            r = ask_gemini(f"جاوب فقط من هذا النص، ولا تجيب من برا: {st.session_state.notebook_text[:8000]}. سؤال: {nb_q}"); st.write(r.text if r else "السيرفر مضغوط")
         else: st.warning("ارفع ملف واكتب سؤال")
 
 with tab9:
@@ -198,11 +219,10 @@ with tab9:
     doc_type = st.selectbox("نوع الملف", ["مستند Word", "عرض تقديمي", "جدول Excel", "تقرير PDF"])
     if st.button("اصنع المستند", use_container_width=True, key="btn_doc"):
         if doc_q.strip():
-            r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"اصنع {doc_type} كامل عن: {doc_q}. اكتبه بتنسيق واضح مع عناوين وجداول ونقاط")
-            st.write(r.text); st.download_button("📥 تحميل المستند", r.text, file_name="doc.txt")
+            r = ask_gemini(f"اصنع {doc_type} كامل عن: {doc_q}. اكتبه بتنسيق واضح مع عناوين وجداول ونقاط")
+            st.write(r.text if r else "السيرفر مضغوط"); st.download_button("📥 تحميل المستند", r.text if r else "", file_name="doc.txt")
         else: st.warning("اكتب وش تبي")
 
-# ===== مربع كتابة واحد فقط - برا التبويبات، عشان ما يتكرر =====
 st.divider()
 if q := st.chat_input("مراسلة...", key="main_chat_input"):
     extra = search_internet(q) if mode=="اخبار العالم" else ""
@@ -210,7 +230,10 @@ if q := st.chat_input("مراسلة...", key="main_chat_input"):
     st.session_state.messages.append({"role":"user","content":q}); save_msg("user", q)
     with st.spinner("أفكر..."):
         gpt_text = st.session_state.my_gpts.get(st.session_state.active_gpt, "مساعد عام")
-        r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"انت {gpt_text}. معلومات عن المستخدم: {st.session_state.user_info}. هذه المحادثة السابقة، تذكرها واربط بينها:\n{history}\n\nالسؤال الجديد: {q}\nمعلومات انترنت: {extra}\nأجب بالعربية اليمنية البسيطة واربط اجابتك بالمحادثة السابقة.")
+        r = ask_gemini(f"انت {gpt_text}. معلومات عن المستخدم: {st.session_state.user_info}. هذه المحادثة السابقة، تذكرها واربط بينها:\n{history}\n\nالسؤال الجديد: {q}\nمعلومات انترنت: {extra}\nأجب بالعربية اليمنية البسيطة واربط اجابتك بالمحادثة السابقة.")
+        if r is None:
+            st.warning("⚠️ سيرفر Gemini مضغوط الحين، انتظر دقيقة وجرب مرة ثانية")
+            st.stop()
         st.session_state.messages.append({"role":"assistant","content":r.text}); save_msg("assistant", r.text)
     st.rerun()
 
