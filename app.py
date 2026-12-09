@@ -7,6 +7,12 @@ import streamlit.components.v1 as components
 from PIL import Image
 import PyPDF2
 
+# --- Groq - ذكاء ثاني مجاني ---
+try:
+    from groq import Groq
+    groq_client = Groq(api_key=st.secrets.get("GROQ_API_KEY", ""))
+except: groq_client = None
+
 st.set_page_config(page_title="مساعدك الذكي - الكل في واحد", layout="wide", initial_sidebar_state="expanded")
 
 if "theme" not in st.session_state: st.session_state.theme = "dark"
@@ -73,6 +79,19 @@ def ask_gemini(contents):
                 raise e
     return None
 
+def ask_multi_model(contents, model_choice="Gemini"):
+    if "Groq" in model_choice and groq_client:
+        try:
+            r = groq_client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[{"role": "user", "content": str(contents)}]
+            )
+            class FakeResp: text = r.choices[0].message.content
+            return FakeResp()
+        except Exception as e:
+            return None
+    return ask_gemini(contents)
+
 def now_str():
     return datetime.datetime.now().strftime("%I:%M %p").replace("AM", "ص").replace("PM", "م")
 
@@ -111,7 +130,6 @@ def search_internet(q):
             return "\n".join([r["title"]+": "+r["body"]+" - "+r["href"] for r in results])
     except: return ""
 def get_history():
-    # ذاكرة ذكية: يتذكر آخر 30 رسالة + يلخص شغلك
     h = ""
     for m in st.session_state.messages[-30:]:
         who = "المستخدم" if m["role"]=="user" else "المساعد"
@@ -274,7 +292,7 @@ if q := st.chat_input("مراسلة... ترجم، اسأل، أي شي", key="ma
             prompt = f"انت مترجم محترف. ترجم هذا الطلب بدقة وحافظ على المعنى: {q}."
         else:
             prompt = f"انت مساعد ذكي عام. {gpt_text}. معلومات عن المستخدم: {st.session_state.user_info}. هذه المحادثة السابقة، تذكرها واربط بينها:\n{history}\n\nالسؤال الجديد: {q}\n\nمعلومات حية من الانترنت، استخدمها ولا تقول معلوماتي محدودة:\n{extra}\n\nقاعدة اللغة: رد بنفس لغة المستخدم تماماً. إذا كلمك بالعربي رد بالعربي، إذا بالإنجليزي رد بالإنجليزي. واذكر المصادر، واربط اجابتك بالمحادثة السابقة."
-        r = ask_gemini(prompt)
+        r = ask_multi_model(prompt, st.session_state.get("model_choice", "Gemini - مجاني وقوي"))
         if r is None:
             st.warning("⚠️ سيرفر Gemini مضغوط الحين، انتظر دقيقة وجرب مرة ثانية"); st.stop()
         t2 = now_str()
@@ -282,6 +300,9 @@ if q := st.chat_input("مراسلة... ترجم، اسأل، أي شي", key="ma
     st.rerun()
 
 with st.sidebar:
+    st.markdown("### 🧠 اختار الذكاء")
+    model_choice = st.selectbox("مين يجاوبك؟", ["Gemini - مجاني وقوي", "Groq (Llama) - مجاني مثل Claude"])
+    st.session_state.model_choice = model_choice
     st.markdown("### 🤖 مساعديني - GPTs / Gems")
     st.session_state.active_gpt = st.selectbox("اختار مساعدك", list(st.session_state.my_gpts.keys()))
     st.info(st.session_state.my_gpts[st.session_state.active_gpt])
@@ -307,11 +328,4 @@ with st.sidebar:
         all_chats = supabase.table("chats").select("conversation_id, role, content").eq("user_id", user_id).order("id").execute().data
         seen={}; contents={}
         for c in all_chats:
-            cid=c.get("conversation_id") or "chat_1"; contents[cid]=contents.get(cid,"")+" "+c["content"]
-            if cid not in seen and c["role"]=="user": seen[cid]=c["content"][:25]
-        for cid, first_msg in seen.items():
-            display = get_titles().get(cid, first_msg)
-            if search_q.strip() and search_q.lower() not in contents[cid].lower(): continue
-            if st.button(first_msg, key="chat_"+cid, use_container_width=True):
-                st.session_state.conversation_id=cid; st.session_state.messages=load_chat(); st.rerun()
-    except: st.write("خطأ")
+            cid=c.get("conversation_id") or "chat_1
