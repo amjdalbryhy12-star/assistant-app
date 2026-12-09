@@ -5,3 +5,4 @@ supabase
 gTTS
 PyPDF2
 Pillow
+groq
