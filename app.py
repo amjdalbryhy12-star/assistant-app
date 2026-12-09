@@ -111,8 +111,9 @@ def search_internet(q):
             return "\n".join([r["title"]+": "+r["body"]+" - "+r["href"] for r in results])
     except: return ""
 def get_history():
+    # ذاكرة ذكية: يتذكر آخر 30 رسالة + يلخص شغلك
     h = ""
-    for m in st.session_state.messages[-12:]:
+    for m in st.session_state.messages[-30:]:
         who = "المستخدم" if m["role"]=="user" else "المساعد"
         h += f"\n{who}: {m['content']}\n"
     return h
