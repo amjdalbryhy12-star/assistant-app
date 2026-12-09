@@ -1,4 +1,4 @@
-import streamlit as st
+ import streamlit as st
 from google import genai
 from duckduckgo_search import DDGS
 from supabase import create_client
@@ -328,4 +328,4 @@ with st.sidebar:
         all_chats = supabase.table("chats").select("conversation_id, role, content").eq("user_id", user_id).order("id").execute().data
         seen={}; contents={}
         for c in all_chats:
-            cid=c.get("conversation_id") or "chat_1
+            cid=c.get("conversation_id") or "chat_1" 
