@@ -326,6 +326,22 @@ with st.sidebar:
     search_q = st.text_input("ابحث في محادثاتك...")
     try:
         all_chats = supabase.table("chats").select("conversation_id, role, content").eq("user_id", user_id).order("id").execute().data
-        seen={}; contents={}
+        seen = {}
+        contents = {}
         for c in all_chats:
-            cid=c.get("conversation_id") or "chat_1" 
+            cid = c.get("conversation_id")
+            if not cid:
+                cid = "chat_1"
+            contents[cid] = contents.get(cid, "") + " " + c["content"]
+            if cid not in seen and c["role"] == "user":
+                seen[cid] = c["content"][:25]
+        for cid, first_msg in seen.items():
+            display = get_titles().get(cid, first_msg)
+            if search_q.strip() and search_q.lower() not in contents[cid].lower():
+                continue
+            if st.button(first_msg, key="chat_" + cid, use_container_width=True):
+                st.session_state.conversation_id = cid
+                st.session_state.messages = load_chat()
+                st.rerun()
+    except:
+        st.write("خطأ")
