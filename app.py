@@ -57,13 +57,13 @@ user_id = "amjad_main"
 mode = st.selectbox("وش تبي أساعدك فيه؟", ["أي شي - مساعد عام","مساعد مخصص GPT","برمجة","أمن سيبراني دفاعي وحماية المواقع","دراسة","محاسبة","اخبار العالم","تعليم كيفية صنع المواقع"])
 
 def ask_gemini(contents):
-  models = [
-    "gemini-4-hydrogen",
-    "gemini-3.8-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-4-neon"]
-
-  for m in models:
+    models = [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-4-neon"
+    ]
+    for m in models:
         for attempt in range(2):
             try:
                 return client.models.generate_content(model=m, contents=contents)
