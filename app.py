@@ -93,6 +93,12 @@ def ask_gemini(contents):
                 return client.models.generate_content(model=m, contents=contents)
             except Exception as e:
                 if "503" in str(e) or "UNAVAILABLE" in str(e) or "overloaded" in str(e).lower() or "404" in str(e) or "NOT_FOUND" in str(e):
+                    time.sleep(2)
+                    continue
+                raise e
+    return None client.models.generate_content(model=m, contents=contents)
+            except Exception as e:
+                if "503" in str(e) or "UNAVAILABLE" in str(e) or "overloaded" in str(e).lower() or "404" in str(e) or "NOT_FOUND" in str(e):
                     time.sleep(2); continue
                 raise e
     return None client.models.generate_content(model=m, contents=contents)
