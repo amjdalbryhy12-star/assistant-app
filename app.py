@@ -310,7 +310,7 @@ with st.sidebar:
     st.markdown("### 🧠 اختار الذكاء")
     model_choice = st.selectbox("مين يجاوبك؟", ["Gemini - مجاني وقوي", "Groq (Llama) - مجاني مثل Claude"])
     st.session_state.model_choice = model_choice
-        st.markdown("### 🤖 مساعديني - GPTs / Gems")
+    st.markdown("### 🤖 مساعديني - GPTs / Gems")
     st.session_state.active_gpt = st.selectbox("اختار مساعدك", list(st.session_state.my_gpts.keys()))
     st.info(st.session_state.my_gpts[st.session_state.active_gpt])
     new_gpt_name = st.text_input("اسم مساعد جديد")
