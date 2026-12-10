@@ -86,11 +86,16 @@ if st.button("🌙 ليلي / ☀️ نهاري", use_container_width=True):
 mode = st.selectbox("وش تبي أساعدك فيه؟", ["أي شي - مساعد عام","مساعد مخصص GPT","برمجة","أمن سيبراني دفاعي وحماية المواقع","دراسة","محاسبة","اخبار العالم","تعليم كيفية صنع المواقع"])
 
 def ask_gemini(contents):
-    models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-4-hydrogen"]
+    models = ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "gemini-3.5-flash-lite"]
     for m in models:
         for attempt in range(2):
             try:
                 return client.models.generate_content(model=m, contents=contents)
+            except Exception as e:
+                if "503" in str(e) or "UNAVAILABLE" in str(e) or "overloaded" in str(e).lower() or "404" in str(e) or "NOT_FOUND" in str(e):
+                    time.sleep(2); continue
+                raise e
+    return None client.models.generate_content(model=m, contents=contents)
             except Exception as e:
                 if "503" in str(e) or "UNAVAILABLE" in str(e) or "overloaded" in str(e).lower():
                     time.sleep(4); continue
