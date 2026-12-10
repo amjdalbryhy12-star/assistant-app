@@ -14,8 +14,6 @@ st.set_page_config(page_title="مساعدك الذكي - الكل في واحد"
 client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 user_id = "amjad_main"
-
-# --- توقيت تلقائي من جوال المستخدم ---
 try:
     tz_param = st.query_params.get("tz", None)
     if tz_param:
@@ -62,13 +60,10 @@ st.markdown(f"""
 .bubble-user {{ background: linear-gradient(135deg,#4285f4,#9b72cb) !important; color: white; padding: 11px 15px; border-radius: 18px 18px 4px 18px; margin: 0; max-width: 100%; display: block; text-align: right; direction: rtl; white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; user-select: text !important; }}
 .bubble-ai {{ background: {bubble_ai} !important; color: {text_color}; padding: 11px 15px; border-radius: 18px 18px 18px 4px; margin: 0; max-width: 100%; display: block; text-align: right; direction: rtl; white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; border: 1px solid #3c4043; line-height: 1.7; user-select: text !important; }}
 .msg-time {{ font-size: 11px; color: #8696a0; margin-top: 3px; padding: 0 6px; }}
-/* --- تثبيت الهيدر كامل فوق --- */
 div[data-testid="stVerticalBlock"] > div:nth-child(1) {{ position: sticky; top: 0; z-index: 999; background: {header_bg}; padding-top: 5px; padding-bottom: 8px; }}
 div[data-testid="stTabs"] {{ position: sticky; top: 0; z-index: 999; background: {header_bg}; padding: 8px 0px; }}
 </style>
 """, unsafe_allow_html=True)
-
-# --- يجيب توقيت الجوال تلقائيا اول مرة ---
 if "tz" not in st.query_params:
     components.html("""
     <script>
@@ -78,8 +73,6 @@ if "tz" not in st.query_params:
     window.parent.location.href = url.toString();
     </script>
     """, height=0)
-
-# ===== الهيدر الثابت فوق =====
 st.markdown('<div class="top-header">✨ مساعدك الذكي</div><div class="sub-header">ChatGPT + Claude + Gemini — في تطبيق واحد</div>', unsafe_allow_html=True)
 if st.button("🌙 ليلي / ☀️ نهاري", use_container_width=True):
     st.session_state.theme = "light" if st.session_state.theme=="dark" else "dark"; st.rerun()
@@ -96,17 +89,8 @@ def ask_gemini(contents):
                     time.sleep(2)
                     continue
                 raise e
-    return None client.models.generate_content(model=m, contents=contents)
-            except Exception as e:
-                if "503" in str(e) or "UNAVAILABLE" in str(e) or "overloaded" in str(e).lower() or "404" in str(e) or "NOT_FOUND" in str(e):
-                    time.sleep(2); continue
-                raise e
-    return None client.models.generate_content(model=m, contents=contents)
-            except Exception as e:
-                if "503" in str(e) or "UNAVAILABLE" in str(e) or "overloaded" in str(e).lower():
-                    time.sleep(4); continue
-                raise e
     return None
+
 def ask_multi_model(contents, model_choice="Gemini"):
     if "Groq" in model_choice and groq_client:
         try:
@@ -171,8 +155,6 @@ def get_history():
         h += f"\n{who}: {m['content']}\n"
     return h
 if not st.session_state.messages: st.session_state.messages = load_chat()
-
-# ===== القائمة - ثابتة فوق =====
 tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9, tab10 = st.tabs(["💬 دردشة","🎨 صمم موقع","📄 حلل ملف","🔗 حلل رابط","🎬 سيناريو فيديو","🖼️ توليد صور","🔍 بحث عميق","📚 NotebookLM","📊 مستندات","🌐 ترجمة"])
 with tab1:
     for i, msg in enumerate(st.session_state.messages):
@@ -228,7 +210,7 @@ with tab4:
             if "صمم" in link_q:
                 html_code = build_website(f"صمم موقع مثل: {link_input} معلومات: {info}"); components.html(html_code, height=600, scrolling=True); st.download_button("حمل الموقع", data=html_code, file_name="like-link.html", mime="text/html")
             else:
-                r = ask_gemini(f"اشرح باليمنية كيف صمموا هذا الرابط وكيف أحمي موقعي: {link_input} معلومات: {info}"); st.write(r.text if r else "السيرفر مضغوط")
+                r = ask_gemini(f"اشرح بالعربية البسيطة كيف صمموا هذا الرابط وكيف أحمي موقعي: {link_input} معلومات: {info}"); st.write(r.text if r else "السيرفر مضغوط")
         else: st.warning("الصق الرابط أولا")
 with tab5:
     st.header("🎬 سيناريو فيديو")
@@ -239,7 +221,7 @@ with tab5:
         else: st.warning("اكتب فكرة الفيديو")
 with tab6:
     st.header("🖼️ توليد صور - مثل ChatGPT")
-    img_prompt = st.text_input("اوصف الصورة:", placeholder="مثال: شاب يمني في تعز وقت الغروب")
+    img_prompt = st.text_input("اوصف الصورة:", placeholder="مثال: شاب في مدينة وقت الغروب")
     if st.button("ولد الصورة", use_container_width=True, key="btn_img"):
         if img_prompt.strip():
             with st.spinner("جالس أولد الصورة..."):
@@ -249,7 +231,7 @@ with tab6:
         else: st.warning("اكتب وصف الصورة")
 with tab7:
     st.header("🔍 بحث عميق - مثل Gemini")
-    deep_q = st.text_input("وش تبي أبحث عنه بعمق؟", placeholder="مثال: أفضل جامعات اليمن للتسجيل 2026")
+    deep_q = st.text_input("وش تبي أبحث عنه بعمق؟", placeholder="مثال: أفضل الجامعات للتسجيل 2026")
     if st.button("ابحث بعمق", use_container_width=True, key="btn_deep"):
         if deep_q.strip():
             with st.spinner("جالس أبحث في مصادر كثيرة..."):
@@ -282,9 +264,9 @@ with tab10:
     st.header("🌐 ترجمة - أي لغة لأي لغة")
     col_a, col_b = st.columns(2)
     with col_a:
-        from_lang = st.selectbox("من لغة", ["تلقائي - يكتشف لحاله", "العربية", "الإنجليزية", "الفرنسية", "الألمانية", "الإسبانية", "التركية", "اليمنية - عامية", "الصينية", "الروسية"], key="from_lang")
+        from_lang = st.selectbox("من لغة", ["تلقائي - يكتشف لحاله", "العربية", "الإنجليزية", "الفرنسية", "الألمانية", "الإسبانية", "التركية", "العربية العامية", "الصينية", "الروسية"], key="from_lang")
     with col_b:
-        to_lang = st.selectbox("إلى لغة", ["الإنجليزية", "العربية", "الفرنسية", "الألمانية", "الإسبانية", "التركية", "اليمنية - عامية", "العربية الفصحى", "الصينية", "الروسية"], key="to_lang")
+        to_lang = st.selectbox("إلى لغة", ["الإنجليزية", "العربية", "الفرنسية", "الألمانية", "الإسبانية", "التركية", "العربية العامية", "العربية الفصحى", "الصينية", "الروسية"], key="to_lang")
     trans_text = st.text_area("اكتب النص هنا:", placeholder="مثال: Hello, how are you?", key="trans_text", height=120)
     style = st.selectbox("أسلوب الترجمة", ["دقيقة وحرفية", "طبيعية مثل البشر", "رسمية", "عامية وبسيطة"])
     if st.button("🌐 ترجم الحين", use_container_width=True, key="btn_trans"):
@@ -297,7 +279,7 @@ with tab10:
         else: st.warning("اكتب النص أولا")
 st.divider()
 if q := st.chat_input("مراسلة... ترجم، اسأل، أي شي", key="main_chat_input"):
-    news_words = ["اخبار", "خبر", "الجبهات", "تعز", "التطورات", "عاجل", "اليوم", "الآن", "الحرب"]
+    news_words = ["اخبار", "خبر", "عاجل", "اليوم", "الآن", "التطورات"]
     if mode == "اخبار العالم" or any(w in q for w in news_words):
         extra = search_internet(q)
     else:
@@ -323,7 +305,7 @@ with st.sidebar:
     st.session_state.model_choice = model_choice
     st.markdown("### 🤖 مساعديني - GPTs / Gems")
     st.session_state.active_gpt = st.selectbox("اختار مساعدك", list(st.session_state.my_gpts.keys()))
-    st.info(st.session_state.my_gpts[st.session_state.active_gpt])
+        st.info(st.session_state.my_gpts[st.session_state.active_gpt])
     new_gpt_name = st.text_input("اسم مساعد جديد")
     new_gpt_prompt = st.text_area("وش يسوي؟")
     if st.button("➕ اصنع مساعد جديد"):
