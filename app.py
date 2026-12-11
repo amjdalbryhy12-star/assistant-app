@@ -301,14 +301,12 @@ if q := st.chat_input("مراسلة... ترجم، اسأل، أي شي", key="ma
     st.rerun()
 with st.sidebar:
     st.markdown("### 🧠 اختار الذكاء")
-    model_choice = st.selectbox(...)
+    model_choice = st.selectbox("مين يجاوبك؟", ["Gemini - مجاني وقوي", "Groq (Llama) - مجاني مثل Claude"])
     st.session_state.model_choice = model_choice
     st.markdown("### 🤖 مساعديني - GPTs / Gems")
-    st.session_state.active_gpt = st.selectbox(...)
-        st.session_state.active_gpt = st.selectbox(...)
+    st.session_state.active_gpt = st.selectbox("اختار مساعدك", list(st.session_state.my_gpts.keys()))
     st.info(st.session_state.my_gpts[st.session_state.active_gpt])
     new_gpt_name = st.text_input("اسم مساعد جديد")
-    
     new_gpt_prompt = st.text_area("وش يسوي؟")
     if st.button("➕ اصنع مساعد جديد"):
         if new_gpt_name.strip() and new_gpt_prompt.strip():
