@@ -6,14 +6,19 @@ import uuid, io, time, tempfile, re, datetime, urllib.parse
 import streamlit.components.v1 as components
 from PIL import Image
 import PyPDF2
+
 try:
     from groq import Groq
     groq_client = Groq(api_key=st.secrets.get("GROQ_API_KEY", ""))
-except: groq_client = None
+except:
+    groq_client = None
+
 st.set_page_config(page_title="مساعدك الذكي - الكل في واحد", layout="wide", initial_sidebar_state="expanded")
+
 client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 user_id = "amjad_main"
+
 try:
     tz_param = st.query_params.get("tz", None)
     if tz_param:
@@ -25,6 +30,7 @@ except:
     if "tz_offset" not in st.session_state:
         st.session_state.tz_offset = 3
 
+# --- دوال الذاكرة والمساعدين المحفوظة في Supabase (رقم 1) ---
 def load_memory():
     try:
         res = supabase.table("user_memory").select("*").eq("user_id", user_id).execute()
@@ -33,24 +39,50 @@ def load_memory():
             return {"name": d.get("name",""), "city": d.get("city",""), "goal": d.get("goal",""), "smart_notes": d.get("smart_notes","")}
     except: pass
     return {"name": "", "city": "", "goal": "", "smart_notes": ""}
+
 def save_memory(info):
     try:
         supabase.table("user_memory").upsert({"user_id": user_id, "name": info.get("name",""), "city": info.get("city",""), "goal": info.get("goal",""), "smart_notes": info.get("smart_notes","")}).execute()
     except: pass
+
+def load_custom_gpts():
+    default_gpts = {
+        "مساعد عام": "انت مساعد ذكي، رد بنفس لغة المستخدم، طبيعي وبسيط",
+        "كاتب محترف - مثل Claude": "انت كاتب محترف مثل Claude، اكتب نصوص طبيعية وطويلة بدون ما تبين انها ذكاء اصطناعي",
+        "مبرمج - مثل Claude Code": "انت مبرمج محترف، اكتب كود نظيف واشرحه خطوة خطوة",
+        "مدرس - Study Mode": "انت مدرس، لا تعطي الجواب مباشرة، علم الطالب خطوة خطوة مع اختبارات",
+        "مستشار تسجيل جامعي": "انت مستشار تسجيل جامعي، ساعد الطالب يختار تخصص وجامعة",
+        "باحث عميق": "انت باحث عميق، سوي تقرير كامل مع مصادر وجداول وخلاصة",
+        "مترجم محترف": "انت مترجم محترف، ترجم بدقة وتحافظ على المعنى والنبرة"
+    }
+    try:
+        res = supabase.table("user_gpts").select("*").eq("user_id", user_id).execute()
+        if res.data:
+            for r in res.data:
+                default_gpts[r["name"]] = r["prompt"]
+    except: pass
+    return default_gpts
+
+def save_custom_gpt(name, prompt):
+    try:
+        supabase.table("user_gpts").upsert({"user_id": user_id, "name": name, "prompt": prompt}).execute()
+    except: pass
+
 if "theme" not in st.session_state: st.session_state.theme = "dark"
 if "conversation_id" not in st.session_state: st.session_state.conversation_id = "chat_1"
 if "messages" not in st.session_state: st.session_state.messages = []
 if "user_info" not in st.session_state: st.session_state.user_info = load_memory()
-if "my_gpts" not in st.session_state:
-    st.session_state.my_gpts = {"مساعد عام": "انت مساعد ذكي، رد بنفس لغة المستخدم، طبيعي وبسيط", "كاتب محترف - مثل Claude": "انت كاتب محترف مثل Claude، اكتب نصوص طبيعية وطويلة بدون ما تبين انها ذكاء اصطناعي", "مبرمج - مثل Claude Code": "انت مبرمج محترف، اكتب كود نظيف واشرحه خطوة خطوة", "مدرس - Study Mode": "انت مدرس، لا تعطي الجواب مباشرة، علم الطالب خطوة خطوة مع اختبارات", "مستشار تسجيل جامعي": "انت مستشار تسجيل جامعي، ساعد الطالب يختار تخصص وجامعة", "باحث عميق": "انت باحث عميق، سوي تقرير كامل مع مصادر وجداول وخلاصة", "مترجم محترف": "انت مترجم محترف، ترجم بدقة وتحافظ على المعنى والنبرة"}
+if "my_gpts" not in st.session_state: st.session_state.my_gpts = load_custom_gpts()
 if "active_gpt" not in st.session_state: st.session_state.active_gpt = "مساعد عام"
 if "notebook_text" not in st.session_state: st.session_state.notebook_text = ""
+
 if st.session_state.theme == "dark":
     bg, sidebar_bg, bubble_ai, text_color = "linear-gradient(180deg,#0f1226 0%,#131a2a 50%,#0b141a 100%)", "#171717", "#1e1f20", "#f1f3f4"
     header_bg = "#0f1226"
 else:
     bg, sidebar_bg, bubble_ai, text_color = "#ffffff", "#f0f4f9", "#f0f4f9", "#1f1f1f"
     header_bg = "#ffffff"
+
 st.markdown(f"""
 <style>
 .stApp {{ background: {bg} !important; color: {text_color} !important; }}
@@ -64,6 +96,7 @@ div[data-testid="stVerticalBlock"] > div:nth-child(1) {{ position: sticky; top: 
 div[data-testid="stTabs"] {{ position: sticky; top: 0; z-index: 999; background: {header_bg}; padding: 8px 0px; }}
 </style>
 """, unsafe_allow_html=True)
+
 if "tz" not in st.query_params:
     components.html("""
     <script>
@@ -73,26 +106,24 @@ if "tz" not in st.query_params:
     window.parent.location.href = url.toString();
     </script>
     """, height=0)
+
 st.markdown('<div class="top-header">✨ مساعدك الذكي</div><div class="sub-header">ChatGPT + Claude + Gemini — في تطبيق واحد</div>', unsafe_allow_html=True)
+
 if st.button("🌙 ليلي / ☀️ نهاري", use_container_width=True):
     st.session_state.theme = "light" if st.session_state.theme=="dark" else "dark"; st.rerun()
+
 mode = st.selectbox("وش تبي أساعدك فيه؟", ["أي شي - مساعد عام","مساعد مخصص GPT","برمجة","أمن سيبراني دفاعي وحماية المواقع","دراسة","محاسبة","اخبار العالم","تعليم كيفية صنع المواقع"])
 
 def ask_gemini(contents):
-    models = [
-    "gemma-5-27b-it",  # لسه ما نزل، اذا نزل بيشتغل لحاله
-    "gemma-4-27b-it",  # هذا اللي شغال الحين
-    "gemma-4-9b-it",
-    "gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
-    "gemini-4-hydrogen"
-    ]
+    # القائمة الكاملة مع Fallback
+    models = ["gemma-5-27b-it", "gemma-4-27b-it", "gemma-4-9b-it", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]
     for m in models:
         for attempt in range(2):
             try:
                 return client.models.generate_content(model=m, contents=contents)
             except Exception as e:
                 if "503" in str(e) or "UNAVAILABLE" in str(e) or "overloaded" in str(e).lower() or "404" in str(e) or "NOT_FOUND" in str(e) or "429" in str(e) or "quota" in str(e).lower() or "rate" in str(e).lower():
+                    time.sleep(2)
                     continue
                 raise e
     return None
@@ -106,23 +137,37 @@ def ask_multi_model(contents, model_choice="Gemini"):
         except Exception as e:
             return None
     return ask_gemini(contents)
+
 def now_str():
     offset = st.session_state.get("tz_offset", 3)
     user_time = datetime.datetime.now() + datetime.timedelta(hours=offset)
     return user_time.strftime("%I:%M %p").replace("AM", "ص").replace("PM", "م")
+
 def load_chat():
-    res = supabase.table("chats").select("*").eq("user_id", user_id).eq("conversation_id", st.session_state.conversation_id).order("id").execute()
-    out = []
-    for r in res.data:
-        out.append({"role": r["role"], "content": r["content"], "time": r.get("time", "") if isinstance(r, dict) else ""})
-    return out
+    try:
+        res = supabase.table("chats").select("*").eq("user_id", user_id).eq("conversation_id", st.session_state.conversation_id).order("id").execute()
+        out = []
+        for r in res.data:
+            out.append({"role": r["role"], "content": r["content"], "time": r.get("time", "") if isinstance(r, dict) else ""})
+        return out
+    except: return []
+
 def save_msg(role, content, msg_time=""):
-    supabase.table("chats").insert({"user_id": user_id, "conversation_id": st.session_state.conversation_id, "role": role, "content": content, "time": msg_time or now_str()}).execute()
+    try:
+        supabase.table("chats").insert({"user_id": user_id, "conversation_id": st.session_state.conversation_id, "role": role, "content": content, "time": msg_time or now_str()}).execute()
+    except: pass
+
 def get_titles():
     try:
         res = supabase.table("chat_titles").select("*").eq("user_id", user_id).execute()
         return {r["conversation_id"]: r["title"] for r in res.data}
     except: return {}
+
+def save_title(cid, title):
+    try:
+        supabase.table("chat_titles").upsert({"user_id": user_id, "conversation_id": cid, "title": title}).execute()
+    except: pass
+
 def show_bubble(role, content, msg_time="", idx=0):
     import html as h
     if not msg_time: msg_time = now_str()
@@ -143,28 +188,113 @@ def show_bubble(role, content, msg_time="", idx=0):
             st.rerun()
     if st.session_state.get(f"show_copy_{idx}"):
         st.code(content, language="text")
+
 def build_website(idea):
     r = ask_gemini(f"فكرة: {idea}. اصنع موقع كامل بملف HTML واحد، عربي RTL، متجاوب. أرجع: ---HTML--- [كود]")
     if r is None: return ""
     txt = r.text; html_code = txt.split("---HTML---",1)[1] if "---HTML---" in txt else txt
     return html_code.replace("```html","").replace("```","").strip()
+
 def search_internet(q):
     try:
         with DDGS() as ddgs:
             results = list(ddgs.text(q, max_results=8))
             return "\n".join([r["title"]+": "+r["body"]+" - "+r["href"] for r in results])
     except: return ""
+
 def get_history():
     h = ""
     for m in st.session_state.messages[-30:]:
         who = "المستخدم" if m["role"]=="user" else "المساعد"
         h += f"\n{who}: {m['content']}\n"
     return h
+
 if not st.session_state.messages: st.session_state.messages = load_chat()
+
+# --- السايدبار ---
+with st.sidebar:
+    st.header("⚙️ الإعدادات")
+    # اختيار المساعد
+    st.session_state.active_gpt = st.selectbox("اختر المساعد:", list(st.session_state.my_gpts.keys()), index=list(st.session_state.my_gpts.keys()).index(st.session_state.active_gpt) if st.session_state.active_gpt in st.session_state.my_gpts else 0)
+    st.caption(st.session_state.my_gpts[st.session_state.active_gpt][:100])
+
+    with st.expander("➕ اصنع مساعد جديد"):
+        new_name = st.text_input("اسم المساعد:", key="new_gpt_name")
+        new_prompt = st.text_area("تعليمات المساعد:", key="new_gpt_prompt", height=100)
+        if st.button("حفظ المساعد", use_container_width=True):
+            if new_name.strip() and new_prompt.strip():
+                st.session_state.my_gpts[new_name] = new_prompt
+                save_custom_gpt(new_name, new_prompt)  # <-- هنا صار ينحفظ في Supabase وما يختفي
+                st.session_state.active_gpt = new_name
+                st.success("تم حفظ المساعد! ما بيختفي بعد اليوم")
+                st.rerun()
+            else:
+                st.warning("اكتب الاسم والتعليمات")
+
+    st.divider()
+    st.subheader("🧠 ذاكرتي")
+    info = st.session_state.user_info
+    new_name2 = st.text_input("اسمي:", value=info.get("name",""), key="mem_name")
+    new_city = st.text_input("مدينتي:", value=info.get("city",""), key="mem_city")
+    new_goal = st.text_input("هدفي:", value=info.get("goal",""), key="mem_goal")
+    new_notes = st.text_area("ملاحظات ذكية:", value=info.get("smart_notes",""), key="mem_notes", height=80)
+    if st.button("حفظ ذاكرتي", use_container_width=True):
+        new_info = {"name": new_name2, "city": new_city, "goal": new_goal, "smart_notes": new_notes}
+        st.session_state.user_info = new_info
+        save_memory(new_info)
+        st.success("تم حفظ ذاكرتك")
+
+    st.divider()
+    st.subheader("💬 محادثاتي")
+    if st.button("➕ محادثة جديدة", use_container_width=True):
+        st.session_state.conversation_id = f"chat_{uuid.uuid4().hex[:8]}"
+        st.session_state.messages = []
+        st.rerun()
+    titles = get_titles()
+    # جلب كل المحادثات
+    try:
+        all_chats = supabase.table("chats").select("conversation_id").eq("user_id", user_id).execute()
+        conv_ids = sorted(list(set([r["conversation_id"] for r in all_chats.data])), reverse=True)
+    except:
+        conv_ids = [st.session_state.conversation_id]
+    for cid in conv_ids[:20]:
+        title = titles.get(cid, cid)
+        if st.button(f"💬 {title}", key=f"hist_{cid}", use_container_width=True):
+            st.session_state.conversation_id = cid
+            st.session_state.messages = load_chat()
+            st.rerun()
+
 tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9, tab10 = st.tabs(["💬 دردشة","🎨 صمم موقع","📄 حلل ملف","🔗 حلل رابط","🎬 سيناريو فيديو","🖼️ توليد صور","🔍 بحث عميق","📚 NotebookLM","📊 مستندات","🌐 ترجمة"])
+
 with tab1:
     for i, msg in enumerate(st.session_state.messages):
         show_bubble(msg["role"], msg["content"], msg.get("time", ""), idx=i)
+
+    # --- مربع الإرسال + حفظ العنوان التلقائي ---
+    prompt = st.chat_input("اكتب رسالتك هنا...")
+    if prompt:
+        save_msg("user", prompt)
+        st.session_state.messages.append({"role": "user", "content": prompt, "time": now_str()})
+        with st.spinner("جالس أفكر..."):
+            gpt_prompt = st.session_state.my_gpts.get(st.session_state.active_gpt, "")
+            mem = st.session_state.user_info
+            full_prompt = f"انت: {gpt_prompt}\nمعلومات عن المستخدم: اسمه {mem.get('name','')}، من {mem.get('city','')}، هدفه {mem.get('goal','')}، ملاحظات: {mem.get('smart_notes','')}\nالمحادثة السابقة:\n{get_history()}\nالمستخدم: {prompt}\nرد بنفس لغة المستخدم:"
+            r = ask_gemini(full_prompt)
+            if r:
+                ans = r.text
+                save_msg("assistant", ans)
+                st.session_state.messages.append({"role": "assistant", "content": ans, "time": now_str()})
+                # --- حفظ العنوان تلقائيا بعد أول رسالة فقط ---
+                if len(st.session_state.messages) <= 2:
+                    try:
+                        t = ask_gemini(f"لخص هذي المحادثة في 3 كلمات فقط بدون علامات: {prompt}")
+                        if t and t.text:
+                            save_title(st.session_state.conversation_id, t.text.strip()[:40])
+                    except: pass
+                st.rerun()
+            else:
+                st.warning("⚠️ السيرفر مضغوط الحين، جرب بعد دقيقة")
+
 with tab2:
     st.header("🎨 صمم موقع - Artifact")
     cam = st.camera_input("صور بالكاميرا")
@@ -184,6 +314,7 @@ with tab2:
                 components.html(html_code, height=600, scrolling=True); st.download_button("حمل الموقع", data=html_code, file_name="website.html", mime="text/html")
             else: st.warning("السيرفر مضغوط، جرب بعد دقيقة")
         else: st.warning("ارفع صورة أو اكتب فكرتك")
+
 with tab3:
     st.header("📄 حلل ملف")
     uploaded = st.file_uploader("ارفع ملف", type=["pdf","png","jpg","jpeg","txt","mp4","mov","webm","mp3","wav"], key="file_up")
@@ -206,6 +337,7 @@ with tab3:
                     text = uploaded.read().decode("utf-8", errors="ignore")[:8000]
                     r = ask_gemini(f"لخص هذا النص:\n{text}"); st.write(r.text if r else "السيرفر مضغوط")
             else: st.warning("ارفع ملف أو سجل صوت أولا")
+
 with tab4:
     st.header("🔗 حلل رابط")
     link_input = st.text_input("الصق الرابط:", placeholder="https://example.com")
@@ -218,6 +350,7 @@ with tab4:
             else:
                 r = ask_gemini(f"اشرح بالعربية البسيطة كيف صمموا هذا الرابط وكيف أحمي موقعي: {link_input} معلومات: {info}"); st.write(r.text if r else "السيرفر مضغوط")
         else: st.warning("الصق الرابط أولا")
+
 with tab5:
     st.header("🎬 سيناريو فيديو")
     vp = st.text_area("وش فكرة الفيديو؟", key="video_prompt")
@@ -225,6 +358,7 @@ with tab5:
         if vp.strip():
             r = ask_gemini(f"اصنع سيناريو فيديو كامل لفكرة: {vp}. قسمه: العنوان، المشاهد، النص، الموسيقى، الهاشتاقات"); st.write(r.text if r else "السيرفر مضغوط")
         else: st.warning("اكتب فكرة الفيديو")
+
 with tab6:
     st.header("🖼️ توليد صور - مثل ChatGPT")
     img_prompt = st.text_input("اوصف الصورة:", placeholder="مثال: شاب في مدينة وقت الغروب")
@@ -235,9 +369,10 @@ with tab6:
                 img_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1024&height=1024&nologo=true"
                 st.image(img_url, caption=img_prompt); st.success("تم!")
         else: st.warning("اكتب وصف الصورة")
+
 with tab7:
     st.header("🔍 بحث عميق - مثل Gemini")
-    deep_q = st.text_input("وش تبي أبحث عنه بعمق؟", placeholder="مثال: أفضل الجامعات للتسجيل 2026")
+     deep_q = st.text_input("وش تبي أبحث عنه بعمق؟", placeholder="مثال: أفضل الجامعات للتسجيل 2026")
     if st.button("ابحث بعمق", use_container_width=True, key="btn_deep"):
         if deep_q.strip():
             with st.spinner("جالس أبحث في مصادر كثيرة..."):
@@ -249,107 +384,32 @@ with tab8:
     nb_file = st.file_uploader("ارفع ملفك", type=["pdf","txt"], key="nb")
     if nb_file is not None:
         if nb_file.name.endswith(".pdf"):
-            reader = PyPDF2.PdfReader(nb_file); st.session_state.notebook_text = "\n".join([p.extract_text() or "" for p in reader.pages[:10]])
-        else: st.session_state.notebook_text = nb_file.read().decode("utf-8", errors="ignore")[:10000]
-        st.success("تم حفظ ملفك")
-    nb_q = st.text_input("اسأل من ملفك:")
-    if st.button("اسأل من ملفي", key="btn_nb"):
+            reader = PyPDF2.PdfReader(nb_file)
+            st.session_state.notebook_text = "\n".join([p.extract_text() or "" for p in reader.pages])
+        else:
+            st.session_state.notebook_text = nb_file.read().decode("utf-8", errors="ignore")
+        st.success(f"تم تحميل {len(st.session_state.notebook_text)} حرف")
+    nb_q = st.text_input("اسأل عن ملفك فقط:", key="nb_q")
+    if st.button("اسأل Notebook", use_container_width=True, key="btn_nb"):
         if st.session_state.notebook_text and nb_q.strip():
-            r = ask_gemini(f"جاوب فقط من هذا النص، ولا تجيب من برا: {st.session_state.notebook_text[:8000]}. سؤال: {nb_q}"); st.write(r.text if r else "السيرفر مضغوط")
+            r = ask_gemini(f"جاوب فقط من هذا النص، لا تستخدم معلومات خارجية:\nالنص:\n{st.session_state.notebook_text[:12000]}\nالسؤال: {nb_q}")
+            st.write(r.text if r else "السيرفر مضغوط")
         else: st.warning("ارفع ملف واكتب سؤال")
 with tab9:
-    st.header("📊 مستندات وجداول - مثل Claude")
-    doc_q = st.text_area("وش تبي أسوي لك؟", placeholder="مثال: سوي لي جدول مصاريف شهري")
-    doc_type = st.selectbox("نوع الملف", ["مستند Word", "عرض تقديمي", "جدول Excel", "تقرير PDF"])
-    if st.button("اصنع المستند", use_container_width=True, key="btn_doc"):
-        if doc_q.strip():
-            r = ask_gemini(f"اصنع {doc_type} كامل عن: {doc_q}. اكتبه بتنسيق واضح مع عناوين وجداول ونقاط")
-            st.write(r.text if r else "السيرفر مضغوط"); st.download_button("📥 تحميل المستند", r.text if r else "", file_name="doc.txt")
-        else: st.warning("اكتب وش تبي")
+    st.header("📊 مستندات - ملخص سريع")
+    doc_text = st.text_area("الصق النص هنا:", height=200, key="doc_text")
+    if st.button("لخص المستند", use_container_width=True, key="btn_doc"):
+        if doc_text.strip():
+            r = ask_gemini(f"لخص هذا المستند في نقاط واضحة بالعربي:\n{doc_text[:10000]}")
+            st.write(r.text if r else "السيرفر مضغوط")
+        else: st.warning("الصق النص أولا")
+
 with tab10:
-    st.header("🌐 ترجمة - أي لغة لأي لغة")
-    col_a, col_b = st.columns(2)
-    with col_a:
-        from_lang = st.selectbox("من لغة", ["تلقائي - يكتشف لحاله", "العربية", "الإنجليزية", "الفرنسية", "الألمانية", "الإسبانية", "التركية", "العربية العامية", "الصينية", "الروسية"], key="from_lang")
-    with col_b:
-        to_lang = st.selectbox("إلى لغة", ["الإنجليزية", "العربية", "الفرنسية", "الألمانية", "الإسبانية", "التركية", "العربية العامية", "العربية الفصحى", "الصينية", "الروسية"], key="to_lang")
-    trans_text = st.text_area("اكتب النص هنا:", placeholder="مثال: Hello, how are you?", key="trans_text", height=120)
-    style = st.selectbox("أسلوب الترجمة", ["دقيقة وحرفية", "طبيعية مثل البشر", "رسمية", "عامية وبسيطة"])
-    if st.button("🌐 ترجم الحين", use_container_width=True, key="btn_trans"):
-        if trans_text.strip():
-            with st.spinner("جالس أترجم..."):
-                r = ask_gemini(f"انت مترجم محترف. ترجم هذا النص من {from_lang} إلى {to_lang} بأسلوب {style}. حافظ على المعنى والنبرة تماماً. لا تشرح، فقط الترجمة:\n\n{trans_text}")
-                if r:
-                    st.success("الترجمة:"); st.write(r.text); st.download_button("📥 تحميل الترجمة", r.text, file_name="translation.txt")
-                else: st.warning("السيرفر مضغوط، جرب بعد دقيقة")
-        else: st.warning("اكتب النص أولا")
-st.divider()
-if q := st.chat_input("مراسلة... ترجم، اسأل، أي شي", key="main_chat_input"):
-    news_words = ["اخبار", "خبر", "عاجل", "اليوم", "الآن", "التطورات"]
-    if mode == "اخبار العالم" or any(w in q for w in news_words):
-        extra = search_internet(q)
-    else:
-        extra = ""
-    history = get_history()
-    t1 = now_str()
-    st.session_state.messages.append({"role":"user","content":q, "time": t1}); save_msg("user", q, t1)
-    with st.spinner("أفكر..."):
-        gpt_text = st.session_state.my_gpts.get(st.session_state.active_gpt, "مساعد عام")
-        if q.strip().startswith("ترجم") or q.strip().lower().startswith("translate"):
-            prompt = f"انت مترجم محترف. ترجم هذا الطلب بدقة وحافظ على المعنى: {q}."
-        else:
-            prompt = f"انت مساعد ذكي عام. {gpt_text}. التخصص الحالي: {mode}. معلومات المستخدم الدائمة: {st.session_state.user_info}. اقرأ نبرة المستخدم وكيّف ردك ليكون متعاطف وواقعي. هذه المحادثة السابقة:\n{history}\n\nالسؤال الجديد: {q}\n\nمعلومات حية من الانترنت:\n{extra}\n\nرد بنفس لغة المستخدم تماماً، واذكر المصادر، واربط اجابتك بالمحادثة السابقة."
-        r = ask_multi_model(prompt, st.session_state.get("model_choice", "Gemini - مجاني وقوي"))
-        if r is None:
-            st.warning("⚠️ سيرفر مضغوط الحين، انتظر دقيقة وجرب مرة ثانية"); st.stop()
-        t2 = now_str()
-        st.session_state.messages.append({"role":"assistant","content":r.text, "time": t2}); save_msg("assistant", r.text, t2)
-    st.rerun()
-with st.sidebar:
-    st.markdown("### 🧠 اختار الذكاء")
-    model_choice = st.selectbox("مين يجاوبك؟", ["Gemini - مجاني وقوي", "Groq (Llama) - مجاني مثل Claude"])
-    st.session_state.model_choice = model_choice
-    st.markdown("### 🤖 مساعديني - GPTs / Gems")
-    st.session_state.active_gpt = st.selectbox("اختار مساعدك", list(st.session_state.my_gpts.keys()))
-    st.info(st.session_state.my_gpts[st.session_state.active_gpt])
-    new_gpt_name = st.text_input("اسم مساعد جديد")
-    new_gpt_prompt = st.text_area("وش يسوي؟")
-    if st.button("➕ اصنع مساعد جديد"):
-        if new_gpt_name.strip() and new_gpt_prompt.strip():
-            st.session_state.my_gpts[new_gpt_name.strip()] = new_gpt_prompt.strip(); st.success("تم"); st.rerun()
-    st.markdown("### 🧠 ذاكرتي عنك - Memory")
-    st.session_state.user_info["name"] = st.text_input("اسمك", value=st.session_state.user_info["name"])
-    st.session_state.user_info["city"] = st.text_input("مدينتك", value=st.session_state.user_info["city"])
-    st.session_state.user_info["goal"] = st.text_input("هدفك", value=st.session_state.user_info["goal"])
-    if st.button("💾 حفظ ذاكرتي"):
-        save_memory(st.session_state.user_info); st.success("تم حفظ ذاكرتك!")
-    if st.button("📥 تصدير المحادثة"):
-        txt = "\n".join([f"{m['role']} [{m.get('time','')}]: {m['content']}" for m in st.session_state.messages])
-        st.download_button("تحميل", txt, file_name="chat.txt")
-    if st.button("محادثة جديدة", use_container_width=True):
-        st.session_state.conversation_id = "chat_" + str(uuid.uuid4())[:8]; st.session_state.messages=[]; st.rerun()
-    if st.button("مسح المحادثة", use_container_width=True):
-        supabase.table("chats").delete().eq("user_id", user_id).eq("conversation_id", st.session_state.conversation_id).execute(); st.session_state.messages=[]; st.rerun()
-    st.markdown("### محادثاتي القديمة")
-    search_q = st.text_input("ابحث في محادثاتك...")
-    try:
-        all_chats = supabase.table("chats").select("conversation_id, role, content").eq("user_id", user_id).order("id").execute().data
-        seen = {}
-        contents = {}
-        for c in all_chats:
-            cid = c.get("conversation_id")
-            if not cid:
-                cid = "chat_1"
-            contents[cid] = contents.get(cid, "") + " " + c["content"]
-            if cid not in seen and c["role"] == "user":
-                seen[cid] = c["content"][:25]
-        for cid, first_msg in seen.items():
-            display = get_titles().get(cid, first_msg)
-            if search_q.strip() and search_q.lower() not in contents[cid].lower():
-                continue
-            if st.button(first_msg, key="chat_" + cid, use_container_width=True):
-                st.session_state.conversation_id = cid
-                st.session_state.messages = load_chat()
-                st.rerun()
-    except:
-        st.write("خطأ") 
+    st.header("🌐 ترجمة")
+    tr_text = st.text_area("النص للترجمة:", key="tr_text")
+    tr_lang = st.selectbox("إلى:", ["الإنجليزية", "العربية", "الفرنسية", "الإسبانية", "التركية"])
+    if st.button("ترجم", use_container_width=True, key="btn_tr"):
+        if tr_text.strip():
+            r = ask_gemini(f"ترجم هذا النص إلى {tr_lang} بدقة وحافظ على المعنى والنبرة:\n{tr_text}")
+            st.write(r.text if r else "السيرفر مضغوط")
+        else: st.warning("اكتب النص أولا")    
