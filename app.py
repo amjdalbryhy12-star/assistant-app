@@ -372,7 +372,7 @@ with tab6:
 
 with tab7:
     st.header("🔍 بحث عميق - مثل Gemini")
-     deep_q = st.text_input("وش تبي أبحث عنه بعمق؟", placeholder="مثال: أفضل الجامعات للتسجيل 2026")
+    deep_q = st.text_input("وش تبي أبحث عنه بعمق؟", placeholder="مثال: أفضل الجامعات للتسجيل 2026")
     if st.button("ابحث بعمق", use_container_width=True, key="btn_deep"):
         if deep_q.strip():
             with st.spinner("جالس أبحث في مصادر كثيرة..."):
