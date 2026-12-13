@@ -11,14 +11,12 @@ import PyPDF2
 # ============ 1. الإعداد ============
 st.set_page_config(page_title="مساعدك الذكي", layout="wide", initial_sidebar_state="expanded")
 
-# Gemini
 try:
     gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 except Exception as e:
     gemini_client = None
     st.error(f"⚠️ مشكلة في GEMINI_API_KEY: {e}")
 
-# Groq
 try:
     from groq import Groq
     if st.secrets.get("GROQ_API_KEY"):
@@ -52,14 +50,23 @@ except: pass
 if not st.session_state.tz_done:
     components.html("""<script>const o=-new Date().getTimezoneOffset()/60;const u=new URL(window.parent.location.href);if(!u.searchParams.has('tz')){u.searchParams.set('tz',o);window.parent.location.href=u.toString();}</script>""", height=0)
 
-# ============ 2. دالة الذكاء - مصلحة 100% ============
+# ============ 2. دالة الذكاء - القوائم الأحدث ديسمبر 2026 ============
 def ask_ai(contents, use_groq=False):
     is_image = isinstance(contents, list)
     if is_image: use_groq = False
+    last_groq_err = ""
+    last_gemini_err = ""
 
-    # Groq - موديلات شغالة 2026
+    # ===== Groq - القائمة الكاملة =====
     if use_groq and groq_client and not is_image:
-        for gm in ["llama-3.1-8b-instant", "openai/gpt-oss-120b", "llama-3.3-70b-versatile"]:
+        groq_models = [
+            "openai/gpt-oss-120b",      # 1. أقوى واحد - شغال للكل
+            "openai/gpt-oss-20b",       # 2. أسرع واحد - شغال للكل
+            "qwen/qwen3.8-27b",         # 3. أحسن واحد في العربي
+            "llama-3.1-8b-instant",     # 4. انت طلبته - Enterprise
+            "llama-3.3-70b-versatile"   # 5. انت طلبته - Enterprise
+        ]
+        for gm in groq_models:
             try:
                 txt = contents if isinstance(contents, str) else str(contents)
                 r = groq_client.chat.completions.create(
@@ -77,9 +84,16 @@ def ask_ai(contents, use_groq=False):
                 last_groq_err = str(e)
                 continue
 
-    # Gemini - موديلات شغالة
+    # ===== Gemini - القائمة الكاملة الأحدث =====
     if gemini_client:
-        for m in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+        gemini_models = [
+            "gemini-4-hydrogen",     # 1. سريع ومجاني - أول واحد
+            "gemini-3.5-flash-lite", # 2. أرخص واحد
+            "gemini-3.8-flash",      # 3. فلاش الجديد
+            "gemini-4-neon",         # 4. متوازن
+            "gemini-4-carbon"        # 5. الأقوى - آخر واحد لأنه غالي
+        ]
+        for m in gemini_models:
             try:
                 resp = gemini_client.models.generate_content(model=m, contents=contents)
                 return resp, None
@@ -87,22 +101,21 @@ def ask_ai(contents, use_groq=False):
                 last_gemini_err = str(e)
                 continue
 
-    # لو وصل هنا، الاثنين فشلوا - نرجع الخطأ الحقيقي
     err = ""
     if use_groq and groq_client:
-        err += f"Groq: {locals().get('last_groq_err','no key')} | "
+        err += f"Groq: {last_groq_err} | "
     if gemini_client:
-        err += f"Gemini: {locals().get('last_gemini_err','no key')}"
+        err += f"Gemini: {last_gemini_err}"
     if not gemini_client and not groq_client:
         err = "مافيه مفاتيح - تأكد من Secrets"
     return None, err
 
-# ============ 3. الميزة 1: توليد صور Gemini ============
+# ============ 3. الميزة 1: توليد صور Gemini - Nano Banana 3 ============
 def generate_image_gemini(prompt):
     if gemini_client:
         try:
             resp = gemini_client.models.generate_content(
-                model="gemini-2.0-flash-preview-image-generation",
+                model="gemini-nano-banana-3",
                 contents=f"Generate an image: {prompt}, high quality",
                 config=types.GenerateContentConfig(response_modalities=['TEXT', 'IMAGE'])
             )
@@ -394,11 +407,9 @@ with tab9:
     if st.button("لخص المستند", use_container_width=True, key="btn_doc"):
         if doc_text.strip():
             r, err = ask_ai(f"لخص هذا المستند في نقاط واضحة بالعربي:\n{doc_text[:10000]}"); st.write(r.text if r else f"خطأ: {err}")
-
-with tab10:
+        with tab10:
     st.header("🌐 ترجمة")
     tr_text=st.text_area("النص للترجمة:", key="tr_text")
     tr_lang=st.selectbox("إلى:", ["الإنجليزية","العربية","الفرنسية","الإسبانية","التركية"])
     if st.button("ترجم", use_container_width=True, key="btn_tr"):
         if tr_text.strip():r, err = ask_ai(f"ترجم هذا النص إلى {tr_lang} بدقة:\n{tr_text}"); st.write(r.text if r else f"خطأ: {err}")
-        
