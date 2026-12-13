@@ -406,8 +406,9 @@ with tab9:
     doc_text=st.text_area("الصق النص هنا:", height=200, key="doc_text")
     if st.button("لخص المستند", use_container_width=True, key="btn_doc"):
         if doc_text.strip():
-            r, err = ask_ai(f"لخص هذا المستند في نقاط واضحة بالعربي:\n{doc_text[:10000]}"); st.write(r.text if r else f"خطأ: {err}")
-        with tab10:
+            r, err = ask_ai(f"لخص هذا المستند في نقاط واضحة بالعربي:\n{doc_text[:10000]}"); st.write(r.text if r else f"خطأ: {err}")               with tab10  
+
+with tab10:
     st.header("🌐 ترجمة")
     tr_text=st.text_area("النص للترجمة:", key="tr_text")
     tr_lang=st.selectbox("إلى:", ["الإنجليزية","العربية","الفرنسية","الإسبانية","التركية"])
