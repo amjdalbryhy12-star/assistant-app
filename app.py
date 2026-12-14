@@ -1,8 +1,6 @@
 import os
 import re
-import json
 import time
-import base64
 import requests
 import PyPDF2
 import streamlit as st
@@ -12,44 +10,8 @@ import google.generativeai as genai
 from groq import Groq
 from supabase import create_client, Client
 
-st.set_page_config(page_title="واصل AI", page_icon="💬", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="المساعد الذكي", page_icon="✨", layout="wide")
 
-# =================== CSS ===================
-st.markdown("""
-<style>
-.stApp { background: #EFEAE2; direction: rtl; }
-header { visibility: hidden; }
-.block-container { padding: 0 !important; max-width: 100% !important; }
-.main .block-container { padding-bottom: 90px !important; }
-.wa-header {
-  background: #075E54; color: white; padding: 10px 14px;
-  display: flex; align-items: center; gap: 10px;
-  position: fixed; top: 0; left: 0; right: 0; z-index: 999;
-}
-.wa-header img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
-.wa-header .name { font-weight: 700; font-size: 16px; }
-.wa-header .status { font-size: 12px; opacity: .85; }
-.chat-area { padding: 70px 10px 90px 10px; }
-.msg-row { display: flex; margin: 6px 0; }
-.msg-row.user { justify-content: flex-start; }
-.msg-row.ai { justify-content: flex-end; }
-.bubble {
-  max-width: 78%; padding: 8px 10px; border-radius: 12px;
-  font-size: 15px; line-height: 1.6; word-wrap: break-word;
-  box-shadow: 0 1px 1px rgba(0,0,0,.15); position: relative;
-}
-.msg-row.user .bubble { background: #D9FDD3; border-top-left-radius: 0; }
-.msg-row.ai .bubble { background: #fff; border-top-right-radius: 0; }
-.msg-time { font-size: 10px; color: #888; text-align: left; margin-top: 4px; }
-input[type="text"], textarea, select {
-    background: white !important;
-    color: black !important;
-    border: 1px solid #ddd !important;
-}
-</style>
-""", unsafe_allow_html=True)
-
-# =================== المفاتيح ===================
 GEMINI_KEY = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
 GROQ_KEY = st.secrets.get("GROQ_API_KEY", "") if hasattr(st, "secrets") else ""
 SUPABASE_URL = st.secrets.get("SUPABASE_URL", "") if hasattr(st, "secrets") else ""
@@ -69,11 +31,9 @@ if SUPABASE_URL and SUPABASE_KEY:
     except Exception:
         supabase = None
 
-# =================== موديلاتك الأصلية - ما تغيرت ===================
 gemini_models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-neon", "gemini-4-carbon"]
 groq_models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
 
-# =================== دوال مساعدة ===================
 def clean_text(t):
     if not isinstance(t, str): return str(t)
     t = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', t)
@@ -83,10 +43,7 @@ def ask_ai(prompt, use_groq=False):
     if use_groq and groq_client:
         for m in groq_models:
             try:
-                if isinstance(prompt, list):
-                    txt = " ".join([str(x) for x in prompt if isinstance(x, str)])
-                else:
-                    txt = prompt
+                txt = " ".join([str(x) for x in prompt if isinstance(x, str)]) if isinstance(prompt, list) else prompt
                 r = groq_client.chat.completions.create(model=m, messages=[{"role": "user", "content": txt}], max_tokens=4000)
                 class R: pass
                 rr = R(); rr.text = r.choices[0].message.content
@@ -147,14 +104,12 @@ def generate_video_veo(prompt):
         return None, str(e)
 
 def chat_to_html(msgs):
-    h = "<html dir='rtl'><body style='font-family:Arial;background:#EFEAE2;padding:20px'>"
+    h = "<html dir='rtl'><body style='font-family:Arial;padding:20px'>"
     for m in msgs:
-        bg = "#D9FDD3" if m['role'] == 'user' else "#fff"
-        h += f"<div style='background:{bg};padding:10px;border-radius:10px;margin:8px;max-width:80%'>{m['content']}</div>"
+        h += f"<div style='padding:10px;border-radius:10px;margin:8px'>{m['content']}</div>"
     h += "</body></html>"
     return h
 
-# =================== Supabase ===================
 def save_msg(role, content):
     if not supabase: return
     try:
@@ -174,7 +129,6 @@ def save_website_to_db(title, code):
     try: supabase.table("websites").insert({"title": title, "code": code}).execute()
     except Exception: pass
 
-# =================== نظام المحادثات ===================
 def get_chats():
     if "chats" not in st.session_state:
         st.session_state.chats = {"محادثة 1": []}
@@ -189,7 +143,6 @@ def new_chat():
     st.session_state.current_chat = name
     st.session_state.messages = []
 
-# =================== حالة الجلسة ===================
 for k, v in {
     "messages": [], "show_upload": None, "reply_to": "", "last_website": "",
     "last_website_title": "", "notebook_text": "", "active_gpt": "عام",
@@ -199,9 +152,8 @@ for k, v in {
 }.items():
     if k not in st.session_state: st.session_state[k] = v
 
-# =================== تسجيل الدخول الحقيقي - Supabase Auth ===================
 if not st.session_state.logged_in:
-    st.markdown("<div style='text-align:center;padding:40px 20px'><h1 style='color:#075E54'>💬 واصل AI</h1><p style='color:#555'>مساعدك الذكي</p></div>", unsafe_allow_html=True)
+    st.markdown("<div style='text-align:center;padding:40px 20px'><h1>✨ المساعد الذكي</h1><p>مساعدك الذكي</p></div>", unsafe_allow_html=True)
     tab_login, tab_signup = st.tabs(["🔑 دخول", "📝 تسجيل جديد"])
     with tab_login:
         email = st.text_input("📧 إيميلك:", key="login_email")
@@ -244,15 +196,9 @@ if not st.session_state.logged_in:
                     st.error(f"خطأ: {e}")
     st.stop()
 
-# =================== هيدر ===================
-st.markdown(f"""
-<div class="wa-header">
-  <img src="https://i.pravatar.cc/100?img=12">
-  <div><div class="name">واصل AI 🤖</div><div class="status">متصل الآن • {st.session_state.user_info.get('name','')}</div></div>
-</div>
-""", unsafe_allow_html=True)
+st.markdown("<h1 style='text-align:center'>✨ المساعد الذكي</h1>", unsafe_allow_html=True)
+st.session_state.use_groq = st.toggle("⚡ Groq السريع", value=st.session_state.use_groq)
 
-# =================== القائمة الجانبية ===================
 get_chats()
 with st.sidebar:
     st.markdown(f"👤 {st.session_state.user_info.get('email','')}")
@@ -292,23 +238,17 @@ with st.sidebar:
         st.session_state.messages = []
         st.rerun()
 
-# =================== تبويبات ===================
-tabs = st.tabs(["💬 محادثة", "🎨 موقع", "📄 ملف", "🔗 رابط", "🎬 فيديو", "🖼️ صورة", "🔍 بحث", "📚 Notebook", "📊 مستند", "🌐 ترجمة", "🎥 3D"])
+tabs = st.tabs(["💬 دردشة", "🎨 صمم موقع", "📄 حلل ملف", "🔗 حلل رابط", "🎬 سيناريو فيديو", "🖼️ توليد صور", "🔍 بحث عميق", "📚 NotebookLM", "📊 مستندات", "🌐 ترجمة", "🎥 فيديو 3D"])
 
 with tabs[0]:
-    st.markdown('<div class="chat-area">', unsafe_allow_html=True)
     for i, m in enumerate(st.session_state.messages):
-        role = "user" if m["role"] == "user" else "ai"
-        st.markdown(f'<div class="msg-row {role}"><div class="bubble">{m["content"]}<div class="msg-time">الآن ✓✓</div></div></div>', unsafe_allow_html=True)
-        bc1, bc2 = st.columns([1, 1])
-        with bc1:
-            if st.button("📋 نسخ", key=f"copy_{i}", use_container_width=True):
-                st.toast("تم النسخ")
-        with bc2:
-            if st.button("↩️ رد", key=f"reply_{i}", use_container_width=True):
-                st.session_state.reply_to = m["content"]
-                st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
+        with st.chat_message(m["role"]):
+            st.write(m["content"])
+        if st.button("📋 نسخ", key=f"copy_{i}", use_container_width=True):
+            st.toast("تم النسخ")
+        if st.button("↩️ رد", key=f"reply_{i}", use_container_width=True):
+            st.session_state.reply_to = m["content"]
+            st.rerun()
     if st.session_state.get("show_upload") == "gallery":
         up = st.file_uploader("اختر صورة أو ملف", type=["png", "jpg", "jpeg", "pdf", "txt"], key="up_gallery")
         if up is not None:
@@ -367,20 +307,21 @@ with tabs[0]:
                             st.rerun()
                         else: st.error(f"❌ {err}")
                     except Exception as e: st.error(f"خطأ: {e}")
+    # شريط واحد مثل الصورة - بدون لون
     col_write, col_attach, col_cam, col_mic, col_send = st.columns([6, 1, 1, 1, 1])
     with col_write:
         prompt = st.text_input("مراسلة", placeholder="مراسلة...", key="wa_input", label_visibility="collapsed")
     with col_attach:
-        if st.button("📎", use_container_width=True, key="wa_attach"):
+        if st.button("📎", key="wa_attach"):
             st.session_state.show_upload = "gallery"; st.rerun()
     with col_cam:
-        if st.button("📷", use_container_width=True, key="wa_cam"):
+        if st.button("📷", key="wa_cam"):
             st.session_state.show_upload = "cam"; st.rerun()
     with col_mic:
-        if st.button("🎤", use_container_width=True, key="wa_mic"):
+        if st.button("🎤", key="wa_mic"):
             st.session_state.show_upload = "voice"; st.rerun()
     with col_send:
-        send_wa = st.button("➤", use_container_width=True, key="wa_send")
+        send_wa = st.button("➤", key="wa_send")
     if send_wa and prompt and prompt.strip() != "":
         reply_context = ""
         if st.session_state.get("reply_to"):
