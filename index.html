@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مساعدك الذكي</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family:Arial; }
+body { background:#0f1226; color:white; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+.top { background:#1a1a1a; padding:12px; text-align:center; font-size:20px; font-weight:800; background:linear-gradient(90deg,#4285f4,#9b72cb,#d96570); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.tabs { display:flex; gap:5px; overflow-x:auto; padding:8px; background:#131a2a; white-space:nowrap; }
+.tabs button { padding:8px 14px; border-radius:20px; border:none; background:#2a2f45; color:white; font-size:13px; cursor:pointer; }
+.tabs button.active { background:#4285f4; }
+.page { flex:1; overflow-y:auto; padding:15px; padding-bottom:90px; display:none; }
+.page.active { display:block; }
+.card { background:#1e233a; padding:14px; border-radius:12px; margin-bottom:10px; }
+input, textarea, select { width:100%; padding:12px; border-radius:10px; border:none; background:#2a2f45; color:white; margin:6px 0; font-size:15px; outline:none; }
+.btn { width:100%; padding:13px; border-radius:10px; border:none; background:#4285f4; color:white; font-size:16px; cursor:pointer; margin:6px 0; }
+.btn2 { background:#2a2f45; }
+.msg-user { background:#4285f4; padding:10px 14px; border-radius:15px; max-width:85%; margin:8px 0; }
+.msg-ai { background:#2a2f45; padding:10px 14px; border-radius:15px; max-width:85%; margin:8px 0; }
+.msg-ai img, .msg-user img { max-width:100%; border-radius:10px; margin-top:5px; }
+.msg-ai video, .msg-user video { max-width:100%; border-radius:10px; margin-top:5px; }
+#chatBox { display:flex; flex-direction:column; }
+/* شريط واتساب */
+.bar { display:flex; gap:8px; align-items:center; background:#1a1a1a; padding:10px 8px; border-top:1px solid #333; position:fixed; bottom:0; left:0; right:0; z-index:999; }
+.bar input[type="text"] { flex:1; padding:13px 15px; border-radius:25px; background:#2a2a2a; margin:0; }
+.bar button, .bar label { width:46px; height:46px; min-width:46px; border-radius:50%; border:none; background:#2a2a2a; color:white; font-size:20px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.bar .send { background:#4285f4; }
+#loginPage { flex:1; display:flex; flex-direction:column; justify-content:center; padding:20px; }
+.hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<!-- ===== تسجيل دخول ===== -->
+<div id="loginPage">
+  <h1 style="text-align:center; margin-bottom:20px;">🔒 مساعدك الذكي</h1>
+  <div class="card">
+    <h3>دخول</h3>
+    <input type="email" id="loginEmail" placeholder="ايميلك">
+    <input type="password" id="loginPass" placeholder="كلمة المرور">
+    <button class="btn" onclick="login()">دخول</button>
+    <button class="btn btn2" onclick="signup()">انشئ حساب جديد</button>
+    <p style="font-size:12px; color:#aaa; text-align:center; margin-top:10px;">اكتب أي ايميل وكلمة مرور للدخول التجريبي - أو اربط Supabase بعدين</p>
+  </div>
+</div>
+
+<!-- ===== التطبيق ===== -->
+<div id="app" class="hidden" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+  <div class="top">✨ مساعدك الذكي</div>
+  <div style="padding:0 10px; display:flex; gap:6px; align-items:center;">
+    <span id="userEmail" style="font-size:13px; color:#aaa; flex:1;"></span>
+    <button onclick="logout()" style="background:#2a2f45; color:white; border:none; padding:6px 10px; border-radius:10px;">🚪 خروج</button>
+    <button onclick="toggleTheme()" style="background:#2a2f45; color:white; border:none; padding:6px 10px; border-radius:10px;">🌙</button>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="active" onclick="showTab(0,this)">💬 دردشة</button>
+    <button onclick="showTab(1,this)">🎨 صمم موقع</button>
+    <button onclick="showTab(2,this)">📄 حلل ملف</button>
+    <button onclick="showTab(3,this)">🔗 حلل رابط</button>
+    <button onclick="showTab(4,this)">🎬 سيناريو</button>
+    <button onclick="showTab(5,this)">🖼️ توليد صور</button>
+    <button onclick="showTab(6,this)">🔍 بحث عميق</button>
+    <button onclick="showTab(7,this)">📚 Notebook</button>
+    <button onclick="showTab(8,this)">🌐 ترجمة</button>
+    <button onclick="showTab(9,this)">🎥 فيديو 3D</button>
+    <button onclick="showTab(10,this)">🧠 ذاكرتي</button>
+  </div>
+
+  <!-- دردشة -->
+  <div class="page active" id="page0">
+    <div id="chatBox"><div class="msg-ai">مرحباً! كيف أقدر أساعدك اليوم؟ 😊</div></div>
+    <div style="height:70px;"></div>
+  </div>
+
+  <!-- موقع -->
+  <div class="page" id="page1">
+    <div class="card"><h3>🎨 صمم موقع</h3>
+    <input id="siteIdea" placeholder="وش فكرة موقعك؟">
+    <button class="btn" onclick="askGemini('اصنع موقع HTML كامل عربي RTL عن: '+document.getElementById('siteIdea').value)">صمم لي الموقع</button>
+    <div id="siteOut"></div></div>
+  </div>
+
+  <!-- ملف -->
+  <div class="page" id="page2">
+    <div class="card"><h3>📄 حلل ملف</h3>
+    <input type="file" id="fileTab" accept=".pdf,.png,.jpg,.jpeg,.txt">
+    <input id="fileQ" placeholder="وش تبي أسوي فيه؟">
+    <button class="btn" onclick="alert('ارفع الملف في الدردشة واسأل عنه، بيحله لك')">حلل</button></div>
+  </div>
+
+  <!-- رابط -->
+  <div class="page" id="page3">
+    <div class="card"><h3>🔗 حلل رابط</h3>
+    <input id="linkIn" placeholder="الصق الرابط">
+    <button class="btn" onclick="askGemini('حلل هذا الرابط واعطني ملخص كامل: '+document.getElementById('linkIn').value)">حلل الرابط</button></div>
+  </div>
+
+  <!-- سيناريو -->
+  <div class="page" id="page4">
+    <div class="card"><h3>🎬 سيناريو فيديو</h3>
+    <input id="vidTopic" placeholder="موضوع الفيديو">
+    <button class="btn" onclick="askGemini('اكتب سيناريو فيديو كامل عن: '+document.getElementById('vidTopic').value+' مقدمة + مشاهد + خاتمة + هاشتاقات')">اكتب السيناريو</button></div>
+  </div>
+
+  <!-- صور -->
+  <div class="page" id="page5">
+    <div class="card"><h3>🖼️ توليد صور</h3>
+    <input id="imgP" placeholder="وصف الصورة">
+    <button class="btn" onclick="genImage()">ولّد الصورة</button>
+    <div id="imgOut"></div></div>
+  </div>
+
+  <!-- بحث -->
+  <div class="page" id="page6">
+    <div class="card"><h3>🔍 بحث عميق</h3>
+    <input id="deepQ" placeholder="وش تبي أبحث عنه؟">
+    <button class="btn" onclick="askGemini('سوي تقرير عميق منظم عن: '+document.getElementById('deepQ').value)">ابحث بعمق</button></div>
+  </div>
+
+  <!-- Notebook -->
+  <div class="page" id="page7">
+    <div class="card"><h3>📚 Notebook</h3>
+    <textarea id="nbText" rows="6" placeholder="الصق النص هنا"></textarea>
+    <input id="nbQ" placeholder="اسأل عن النص">
+    <button class="btn" onclick="askGemini('النص: '+document.getElementById('nbText').value+' السؤال: '+document.getElementById('nbQ').value)">اسأل</button></div>
+  </div>
+
+  <!-- ترجمة -->
+  <div class="page" id="page8">
+    <div class="card"><h3>🌐 ترجمة</h3>
+    <textarea id="trText" rows="4" placeholder="النص"></textarea>
+    <select id="trLang"><option>الانجليزية</option><option>العربية</option><option>الفرنسية</option><option>التركية</option></select>
+    <button class="btn" onclick="askGemini('ترجم هذا النص إلى '+document.getElementById('trLang').value+': '+document.getElementById('trText').value)">ترجم</button></div>
+  </div>
+
+  <!-- فيديو -->
+  <div class="page" id="page9">
+    <div class="card"><h3>🎥 فيديو 3D</h3>
+    <input id="veoP" placeholder="وصف الفيديو">
+    <button class="btn" onclick="askGemini('اكتب وصف فيديو 3D سينمائي مفصل عن: '+document.getElementById('veoP').value)">جهز وصف الفيديو</button>
+    <p style="font-size:12px; color:#aaa;">توليد الفيديو يحتاج Veo - الحين نجهز لك الوصف، وتولده في Streamlit</p></div>
+  </div>
+
+  <!-- ذاكرة -->
+  <div class="page" id="page10">
+    <div class="card"><h3>🧠 ذاكرتي</h3>
+    <input id="myName" placeholder="اسمي">
+    <input id="myCity" placeholder="مدينتي">
+    <input id="myGoal" placeholder="هدفي">
+    <textarea id="myNotes" placeholder="ملاحظات"></textarea>
+    <button class="btn" onclick="saveMemory()">حفظ ذاكرتي</button></div>
+  </div>
+
+  <div id="answerBox" style="padding:0 15px 90px 15px;"></div>
+</div>
+
+<!-- شريط واتساب ثابت -->
+<div class="bar hidden" id="waBar">
+  <button class="send" onclick="sendMsg()">➤</button>
+  <label for="gallery">📎</label>
+  <input type="file" id="gallery" accept="image/*,video/*" hidden onchange="handleFile(this)">
+  <label for="cam">📷</label>
+  <input type="file" id="cam" accept="image/*" capture="environment" hidden onchange="handleFile(this)">
+  <button onclick="recordVoice()">🎤</button>
+  <input type="text" id="input" placeholder="مراسلة..." onkeydown="if(event.key==='Enter') sendMsg()">
+</div>
+
+<script>
+let GEMINI_KEY = "حط مفتاح Gemini هنا";
+let memory = JSON.parse(localStorage.getItem("memory")||"{}");
+let chats = JSON.parse(localStorage.getItem("chats")||"[]");
+
+function login(){
+  let e = document.getElementById("loginEmail").value;
+  let p = document.getElementById("loginPass").value;
+  if(!e || !p) return alert("اكتب الايميل وكلمة المرور");
+  localStorage.setItem("user", e);
+  openApp(e);
+}
+function signup(){
+  let e = document.getElementById("loginEmail").value;
+  if(!e) return alert("اكتب ايميلك أول");
+  localStorage.setItem("user", e);
+  alert("تم انشاء الحساب! الحين ادخل");
+  openApp(e);
+}
+function openApp(e){
+  document.getElementById("loginPage").style.display="none";
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("app").style.display="flex";
+  document.getElementById("waBar").classList.remove("hidden");
+  document.getElementById("userEmail").innerText = "📧 " + e;
+  if(memory.name) document.getElementById("myName").value = memory.name;
+  if(memory.city) document.getElementById("myCity").value = memory.city;
+  if(memory.goal) document.getElementById("myGoal").value = memory.goal;
+}
+function logout(){ localStorage.removeItem("user"); location.reload(); }
+function toggleTheme(){ document.body.style.background = document.body.style.background === "white" ? "#0f1226" : "white"; document.body.style.color = document.body.style.color === "black" ? "white" : "black"; }
+function showTab(i, btn){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById("page"+i).classList.add("active");
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("answerBox").innerHTML = "";
+}
+function saveMemory(){
+  memory = {name:document.getElementById("myName").value, city:document.getElementById("myCity").value, goal:document.getElementById("myGoal").value, notes:document.getElementById("myNotes").value};
+  localStorage.setItem("memory", JSON.stringify(memory));
+  alert("تم حفظ ذاكرتك ✅");
+}
+function addMsg(text, who, fileURL, fileType){
+  let box = document.getElementById("chatBox");
+  let d = document.createElement("div");
+  d.className = who==="user" ? "msg-user" : "msg-ai";
+  d.innerText = text;
+  if(fileURL){
+    if(fileType.startsWith("image")){ let im=document.createElement("img"); im.src=fileURL; d.appendChild(im); }
+    else { let v=document.createElement("video"); v.src=fileURL; v.controls=true; d.appendChild(v); }
+  }
+  box.appendChild(d); d.scrollIntoView();
+  chats.push({who, text}); localStorage.setItem("chats", JSON.stringify(chats));
+}
+async function askGemini(prompt){
+  let out = document.getElementById("answerBox");
+  out.innerHTML = "<div class='card'>جالس أفكر...</div>";
+  try{
+    let res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({contents:[{parts:[{text: prompt}]}]})});
+    let data = await res.json();
+    let reply = data.candidates[0].content.parts[0].text;
+    out.innerHTML = `<div class="card" style="white-space:pre-wrap;">${reply}</div>`;
+  }catch(e){ out.innerHTML = "<div class='card'>صار خطأ - تأكد من مفتاح Gemini</div>"; }
+}
+async function sendMsg(){
+  let inp = document.getElementById("input");
+  let txt = inp.value.trim(); if(!txt) return;
+  addMsg(txt, "user"); inp.value = "";
+  let loading = document.createElement("div"); loading.className="msg-ai"; loading.innerText="جالس أفكر..."; document.getElementById("chatBox").appendChild(loading);
+  try{
+    let full = `انت مساعد ذكي، معلومات المستخدم: ${memory.name||""} من ${memory.city||""} هدفه ${memory.goal||""} - المستخدم: ${txt} - رد بنفس لغة المستخدم`;
+    let res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({contents:[{parts:[{text: full}]}]})});
+    let data = await res.json();
+    loading.remove();
+    addMsg(data.candidates[0].content.parts[0].text, "ai");
+  }catch(e){ loading.remove(); addMsg("صار خطأ، تأكد من المفتاح", "ai"); }
+}
+function handleFile(input){
+  let file = input.files[0]; if(!file) return;
+  let url = URL.createObjectURL(file);
+  let q = prompt("وش تبي أسوي فيها؟", "اشرح لي وش فيها");
+  addMsg("📎 " + (q||""), "user", url, file.type);
+  addMsg("وصلتني ✅ - ارفعها واكتب سؤالك في الدردشة", "ai");
+}
+function genImage(){
+  let p = document.getElementById("imgP").value;
+  if(!p) return alert("اكتب وصف الصورة");
+  document.getElementById("imgOut").innerHTML = `<img src="https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=1024&height=1024&nologo=true" style="width:100%; border-radius:12px; margin-top:10px;">`;
+}
+let mr, chunks=[];
+async function recordVoice(){
+  try{
+    let stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    mr = new MediaRecorder(stream); chunks=[];
+    mr.ondataavailable = e=>chunks.push(e.data);
+    mr.onstop = ()=>{
+      let blob = new Blob(chunks, {type:"audio/webm"});
+      let url = URL.createObjectURL(blob);
+      addMsg("🎤 رسالة صوتية", "user");
+      let a=document.createElement("audio"); a.src=url; a.controls=true;
+      document.getElementById("chatBox").lastChild.appendChild(a);
+      addMsg("وصلني صوتك ✅", "ai");
+    };
+    mr.start(); alert("جالس أسجل... اضغط OK عشان أوقف"); setTimeout(()=>mr.stop(), 5000);
+  }catch(e){ alert("اسمح للميكروفون من اعدادات المتصفح"); }
+}
+let savedUser = localStorage.getItem("user");
+if(savedUser) openApp(savedUser);
+</script>
+</body>
+  </html>
