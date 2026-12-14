@@ -340,7 +340,7 @@ with tabs[0]:
                 save_msg("assistant", r.text)
                 st.session_state.messages.append({"role": "assistant", "content": r.text})
                 st.session_state.chats[st.session_state.current_chat] = st.session_state.messages
-                st.session_state.wa_input = ""
+                del st.session_state["wa_input"]
                 st.rerun()
             else: st.error(f"❌ {err}")
 
