@@ -345,49 +345,53 @@ with tab1:
                 if st.button("↩️ رد", key=f"reply_{idx}_{msg['role']}"):
                     st.session_state.reply_to = msg["content"][:500]
                     st.rerun()
-        st.divider()
-    with st.form("media_form", clear_on_submit=False):
-        up = st.file_uploader("📎 ارفع صورة أو فيديو واسأل عنه", type=["png", "jpg", "jpeg", "mp4", "mov", "webp"], key="chat_upload")
-        up_q = st.text_input("وش تبي أسوي بهذي الصورة / الفيديو؟", placeholder="مثال: اشرح لي وش فيها", key="chat_upload_q")
-        send_media = st.form_submit_button("📤 ارسل الصورة / الفيديو للمساعد", use_container_width=True)
+            st.divider()
+    st.write("📎 ارفع من الاستوديو:")
+    choice = st.radio("من وين تبي؟", ["🖼️🎬 من الاستوديو (صورة أو فيديو)", "📷 من الكاميرا"], horizontal=True, key="media_choice")
 
-    if send_media and up is not None:
+    up = None
+    if choice == "📷 من الكاميرا":
+        up = st.camera_input("التقط صورة", key="cam_input")
+        up_q = st.text_input("وش تبي أسوي فيها؟", placeholder="مثال: اشرح لي وش فيها", key="cam_q")
+    else:
+        # زر يفتح الاستوديو - فيه صور وفيديو
+        components.html("""
+            <input type="file" id="gal" accept="image/*,video/*" style="display:none">
+            <button onclick="document.getElementById('gal').click()" style="width:100%;padding:12px;background:#4285f4;color:white;border:none;border-radius:10px;font-size:16px;">🖼️🎬 اضغط هنا - الاستوديو (صورة أو فيديو)</button>
+            <p style="text-align:center;color:#aaa;font-size:13px;">بيفتح لك الاستوديو، فيه الصور والفيديو مع بعض</p>
+        """, height=80)
+        st.info("لما يفتح لك الاختيار، اضغط على (الصور / المعرض / Gallery) - بتلاقي فيها الصور والفيديو")
+        up = st.file_uploader("اختر من الاستوديو:", type=["png", "jpg", "jpeg", "webp", "mp4", "mov"], key="chat_upload2", label_visibility="collapsed")
+        up_q = st.text_input("وش تبي أسوي فيها؟", placeholder="مثال: اشرح لي وش فيها", key="chat_upload_q2")
+
+    if up is not None:
         if up.type.startswith("image"):
             st.image(up, width=300)
         elif up.type.startswith("video"):
             st.video(up)
-        q = up_q.strip() if up_q.strip() else "اشرح لي وش في هذي الصورة / الفيديو بالتفصيل بالعربي"
-        with st.spinner("جالس أشوف..."):
-            try:
-                if up.type.startswith("image"):
-                    img = Image.open(up)
-                    r, err = ask_ai([clean_text(q), img])
+        if st.button("📤 ارسلها للمساعد", use_container_width=True, key="btn_send_media2"):
+            q = up_q.strip() if up_q.strip() else "اشرح لي وش في هذي الصورة / الفيديو بالتفصيل بالعربي"
+            with st.spinner("جالس أشوف..."):
+                try:
+                    if up.type.startswith("image"):
+                        img = Image.open(up)
+                        r, err = ask_ai([clean_text(q), img])
+                    else:
+                        tmp_path = f"/tmp/{up.name}"
+                        with open(tmp_path, "wb") as f:
+                            f.write(up.getbuffer())
+                        vid_file = gemini_client.files.upload(file=tmp_path)
+                        r, err = ask_ai([clean_text(q), vid_file])
                     if r:
-                        st.session_state.messages.append({"role": "user", "content": f"📎 [رفع صورة] {q}"})
-                        save_msg("user", f"📎 [رفع صورة] {q}")
+                        st.session_state.messages.append({"role": "user", "content": f"📎 [رفع] {q}"})
+                        save_msg("user", f"📎 [رفع] {q}")
                         save_msg("assistant", r.text)
                         st.session_state.messages.append({"role": "assistant", "content": r.text})
                         st.rerun()
                     else:
                         st.error(f"❌ {err}")
-                else:
-                    tmp_path = f"/tmp/{up.name}"
-                    with open(tmp_path, "wb") as f:
-                        f.write(up.getbuffer())
-                    vid_file = gemini_client.files.upload(file=tmp_path)
-                    r, err = ask_ai([clean_text(q), vid_file])
-                    if r:
-                        st.session_state.messages.append({"role": "user", "content": f"🎬 [رفع فيديو] {q}"})
-                        save_msg("user", f"🎬 [رفع فيديو] {q}")
-                        save_msg("assistant", r.text)
-                        st.session_state.messages.append({"role": "assistant", "content": r.text})
-                        st.rerun()
-                    else:
-                        st.error(f"❌ {err}")
-            except Exception as e:
-                st.error(f"خطأ: {e}")
-    elif send_media and up is None:
-        st.warning("ارفع صورة أولاً")
+                except Exception as e:
+                    st.error(f"خطأ: {e}")
     prompt = st.chat_input("اكتب رسالتك هنا...")
     if prompt:
         reply_context = ""
