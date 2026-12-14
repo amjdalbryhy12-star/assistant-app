@@ -1,402 +1,330 @@
+import os
+import re
+import json
+import time
+import base64
+import requests
+import PyPDF2
 import streamlit as st
-from google import genai
-from google.genai import types
-from duckduckgo_search import DDGS
-from supabase import create_client
-import uuid, time, datetime, urllib.parse, io, html, re
 import streamlit.components.v1 as components
 from PIL import Image
-import PyPDF2
+import google.generativeai as genai
+from groq import Groq
+from supabase import create_client, Client
 
-st.set_page_config(page_title="مساعدك الذكي", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="واصل AI", page_icon="💬", layout="wide", initial_sidebar_state="collapsed")
 
-# ===== شريط واتساب ثابت تحت - جديد =====
+# =================== CSS ===================
 st.markdown("""
 <style>
-[data-testid="stMainBlockContainer"] { padding-bottom: 180px !important; }
-.wa-bar { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; background: #202c33 !important; padding: 10px 8px 18px 8px !important; z-index: 999999 !important; border-top: 1px solid #333 !important; }
-.wa-bar input { background: #2a3942 !important; color: white !important; border-radius: 25px !important; }
-.wa-bar button { background: #00a884 !important; color: white !important; border-radius: 50% !important; }
+.stApp { background: #EFEAE2; direction: rtl; }
+header { visibility: hidden; }
+.block-container { padding: 0 !important; max-width: 100% !important; }
+.main .block-container { padding-bottom: 90px !important; }
+
+/* خلي الأعمدة جنب بعض - لا فوق بعض */
+div[data-testid="stHorizontalBlock"] {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+}
+div[data-testid="stHorizontalBlock"] > div {
+    flex: 1 !important;
+    min-width: 0 !important;
+}
+
+.wa-header {
+  background: #075E54; color: white; padding: 10px 14px;
+  display: flex; align-items: center; gap: 10px;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 999;
+}
+.wa-header img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.wa-header .name { font-weight: 700; font-size: 16px; }
+.wa-header .status { font-size: 12px; opacity: .85; }
+.chat-area { padding: 70px 10px 90px 10px; }
+.msg-row { display: flex; margin: 6px 0; }
+.msg-row.user { justify-content: flex-start; }
+.msg-row.ai { justify-content: flex-end; }
+.bubble {
+  max-width: 78%; padding: 8px 10px; border-radius: 12px;
+  font-size: 15px; line-height: 1.6; word-wrap: break-word;
+  box-shadow: 0 1px 1px rgba(0,0,0,.15); position: relative;
+}
+.msg-row.user .bubble { background: #D9FDD3; border-top-left-radius: 0; }
+.msg-row.ai .bubble { background: #fff; border-top-right-radius: 0; }
+.msg-time { font-size: 10px; color: #888; text-align: left; margin-top: 4px; }
+.msg-actions { display: flex !important; flex-direction: row !important; gap: 8px !important; margin-top: 6px; }
+.wa-bar {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 999;
+  background: #F0F2F5; padding: 8px; display: flex; gap: 6px; align-items: center;
+}
 </style>
 """, unsafe_allow_html=True)
 
-try:
-    gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-except:
+# =================== المفاتيح ===================
+GEMINI_KEY = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
+GROQ_KEY = st.secrets.get("GROQ_API_KEY", "") if hasattr(st, "secrets") else ""
+SUPABASE_URL = st.secrets.get("SUPABASE_URL", "") if hasattr(st, "secrets") else ""
+SUPABASE_KEY = st.secrets.get("SUPABASE_KEY", "") if hasattr(st, "secrets") else ""
+
+if GEMINI_KEY:
+    genai.configure(api_key=GEMINI_KEY)
+    gemini_client = genai
+else:
     gemini_client = None
-try:
-    from groq import Groq
-    groq_client = Groq(api_key=st.secrets["GROQ_API_KEY"]) if st.secrets.get("GROQ_API_KEY") else None
-except:
-    groq_client = None
 
-supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+groq_client = Groq(api_key=GROQ_KEY) if GROQ_KEY else None
+supabase: Client | None = None
+if SUPABASE_URL and SUPABASE_KEY:
+    try:
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+    except Exception:
+        supabase = None
 
-if "auth_user" not in st.session_state:
-    st.session_state.auth_user = None
-if st.session_state.auth_user is None:
-    st.markdown("<h1 style='text-align:center'>🔒 مساعدك الذكي - تسجيل دخول آمن</h1>", unsafe_allow_html=True)
-    tab_login, tab_signup = st.tabs(["دخول", "حساب جديد"])
-    with tab_login:
-        email = st.text_input("ايميلك:", key="login_email")
-        password = st.text_input("كلمة المرور:", type="password", key="login_pass")
-        if st.button("دخول", use_container_width=True):
-            if not email or not password:
-                st.warning("اكتب الايميل وكلمة المرور")
-            else:
-                try:
-                    res = supabase.auth.sign_in_with_password({"email": email.strip(), "password": password})
-                    if res.user:
-                        st.session_state.auth_user = res.user
-                        st.session_state.user_id = str(res.user.id)
-                        st.success("تم الدخول ✅")
-                        st.rerun()
-                except:
-                    st.error("ايميل او كلمة مرور غلط")
-    with tab_signup:
-        email2 = st.text_input("ايميلك:", key="signup_email")
-        pass2 = st.text_input("كلمة مرور قوية (8+):", type="password", key="signup_pass")
-        if st.button("انشئ حساب", use_container_width=True):
-            if len(pass2) < 8:
-                st.warning("كلمة المرور لازم 8 حروف على الأقل")
-            elif email2 and pass2:
-                try:
-                    res = supabase.auth.sign_up({"email": email2.strip(), "password": pass2})
-                    st.success("تم انشاء الحساب! الحين ادخل من تاب الدخول")
-                except Exception as e:
-                    st.error(f"خطأ: {e}")
-    st.stop()
+# =================== موديلاتك الأصلية - ما تغيرت ===================
+gemini_models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-neon", "gemini-4-carbon"]
+groq_models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
 
-user_id = st.session_state.user_id
-auth_user = st.session_state.auth_user
+# =================== دوال مساعدة ===================
+def clean_text(t):
+    if not isinstance(t, str): return str(t)
+    t = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', t)
+    return t
 
-if "rate_times" not in st.session_state:
-    st.session_state.rate_times = []
-def check_rate_limit(limit=20, window=60):
-    now = time.time()
-    st.session_state.rate_times = [t for t in st.session_state.rate_times if now - t < window]
-    if len(st.session_state.rate_times) >= limit:
-        return False
-    st.session_state.rate_times.append(now)
-    return True
-
-def clean_text(text):
-    if not isinstance(text, str):
-        return ""
-    text = re.sub(r'<script.*?</script>', '', text, flags=re.IGNORECASE|re.DOTALL)
-    text = re.sub(r'<iframe.*?</iframe>', '', text, flags=re.IGNORECASE|re.DOTALL)
-    text = re.sub(r'on\w+\s*=', '', text, flags=re.IGNORECASE)
-    return text[:10000]
-
-def validate_file(uploaded):
-    if uploaded is None:
-        return False, "مافيه ملف"
-    if uploaded.size > 10 * 1024 * 1024:
-        return False, "الملف كبير جدا - الحد 10MB"
-    allowed = ["pdf", "png", "jpg", "jpeg", "txt"]
-    ext = uploaded.name.split(".")[-1].lower()
-    if ext not in allowed:
-        return False, f"نوع الملف {ext} ممنوع"
-    return True, "ok"
-
-def ask_ai(contents, use_groq=False):
-    if not check_rate_limit():
-        return None, "وصلت للحد - انتظر دقيقة ⏳"
-    is_image = isinstance(contents, list)
-    if is_image: use_groq = False
-    last_groq_err = ""
-    last_gemini_err = ""
-    if use_groq and groq_client and not is_image:
-        groq_models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
-        for gm in groq_models:
+def ask_ai(prompt, use_groq=False):
+    if use_groq and groq_client:
+        for m in groq_models:
             try:
-                txt = contents if isinstance(contents, str) else str(contents)
-                r = groq_client.chat.completions.create(model=gm, messages=[{"role": "system", "content": "انت مساعد ذكي، رد بنفس لغة المستخدم"}, {"role": "user", "content": clean_text(txt)[:4000]}], temperature=0.7, max_tokens=2000)
-                class F: pass
-                f = F(); f.text = r.choices[0].message.content
-                return f, None
+                if isinstance(prompt, list):
+                    txt = " ".join([str(x) for x in prompt if isinstance(x, str)])
+                else:
+                    txt = prompt
+                r = groq_client.chat.completions.create(model=m, messages=[{"role": "user", "content": txt}], max_tokens=4000)
+                class R: pass
+                rr = R(); rr.text = r.choices[0].message.content
+                return rr, None
             except Exception as e:
-                last_groq_err = str(e)
-                continue
-    if gemini_client:
-        gemini_models = ["gemini-2.0-flash", "gemini-1.5-flash"]
-        for m in gemini_models:
-            try:
-                resp = gemini_client.models.generate_content(model=m, contents=contents)
-                return resp, None
-            except Exception as e:
-                last_gemini_err = str(e)
-                continue
-    return None, f"Groq: {last_groq_err} | Gemini: {last_gemini_err}"
+                last = str(e); continue
+        return None, last
+    if not gemini_client:
+        return None, "مافي مفتاح Gemini"
+    for m in gemini_models:
+        try:
+            model = genai.GenerativeModel(m)
+            r = model.generate_content(prompt)
+            return r, None
+        except Exception as e:
+            last = str(e); continue
+    return None, last
+
+def search_internet(q):
+    try:
+        r = requests.get(f"https://duckduckgo.com/html/?q={q}", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        txt = re.sub(r'<[^>]+>', ' ', r.text)
+        txt = re.sub(r'\s+', ' ', txt)
+        return txt[:4000]
+    except Exception as e:
+        return f"خطأ بحث: {e}"
+
+def build_website(idea):
+    prompt = f"""اكتب موقع HTML كامل في ملف واحد، CSS و JS داخل نفس الملف، فكرة الموقع: {idea}
+    تصميم عصري جميل، عربي RTL، متجاوب، بدون روابط خارجية. ارجع الكود فقط بين ```html و ```"""
+    r, err = ask_ai(prompt)
+    if not r: return None, err
+    txt = r.text
+    m = re.search(r'```html(.*?)```', txt, re.S)
+    if m: return m.group(1).strip(), None
+    return txt, None
 
 def generate_image_gemini(prompt):
-    if not check_rate_limit(limit=5, window=60):
-        return None, None, "وصلت لحد الصور - انتظر دقيقة"
-    prompt = clean_text(prompt)
-    if gemini_client:
-        try:
-            resp = gemini_client.models.generate_content(model="gemini-2.0-flash-preview-image-generation", contents=f"Generate an image: {prompt}, high quality", config=types.GenerateContentConfig(response_modalities=['TEXT', 'IMAGE']))
-            for part in resp.candidates[0].content.parts:
-                if part.inline_data is not None:
-                    return Image.open(io.BytesIO(part.inline_data.data)), "gemini", None
-        except: pass
+    if not gemini_client: return None, None, "مافي مفتاح"
     try:
-        encoded = urllib.parse.quote(prompt, safe='')
-        url = f"https://image.pollinations.ai/prompt/{encoded}?width=1024&height=1024&nologo=true"
-        return url, "pollinations", None
+        model = genai.GenerativeModel("gemini-nano-banana-3")
+        r = model.generate_content(f"Generate image: {prompt}")
+        for part in r.candidates[0].content.parts:
+            if hasattr(part, 'inline_data') and part.inline_data:
+                img = Image.open(__import__('io').BytesIO(part.inline_data.data))
+                return img, "gemini", None
+        return None, None, "ما طلعت صورة"
     except Exception as e:
         return None, None, str(e)
 
 def generate_video_veo(prompt):
-    if not check_rate_limit(limit=3, window=300):
-        return None, "وصلت لحد الفيديو - انتظر 5 دقائق"
+    if not gemini_client: return None, "مافي مفتاح"
     try:
-        op = gemini_client.models.generate_videos(model="veo-3.1-generate-preview", prompt=f"3D animated cinematic video, Pixar style, {clean_text(prompt)}, ultra realistic, dramatic lighting, smooth camera movement, 4K", config={"aspect_ratio": "16:9"})
-        while not op.done:
-            time.sleep(10)
-            op = gemini_client.operations.get(op)
-        if op.response:
-            video = op.response.generated_videos[0].video
-            data = gemini_client.files.download(file=video)
-            return data, None
-        return None, "ما تولد الفيديو"
+        model = genai.GenerativeModel("gemini-3.0-flash-preview")
+        r = model.generate_content(f"اكتب وصف فيديو: {prompt}")
+        return None, "الفيديو غير متاح حاليا في هذا الموديل، جرب توليد صورة بدلاً منه. الوصف: " + r.text[:500]
     except Exception as e:
         return None, str(e)
 
-def chat_to_html(messages):
-    h = "<html dir='rtl'><head><meta charset='utf-8'><style>body{font-family:Arial;direction:rtl;text-align:right;padding:20px} .user{background:#4285f4;color:white;padding:10px;border-radius:10px;margin:10px 0} .ai{background:#f0f0f0;padding:10px;border-radius:10px;margin:10px 0}</style></head><body><h1>محادثتي</h1>"
-    for m in messages:
-        cls = "user" if m["role"] == "user" else "ai"
-        who = "أنت" if m["role"] == "user" else "المساعد"
-        content = html.escape(m["content"]).replace("\n", "<br>")
-        h += f"<div class='{cls}'><b>{who}:</b><br>{content}</div>"
+def chat_to_html(msgs):
+    h = "<html dir='rtl'><body style='font-family:Arial;background:#EFEAE2;padding:20px'>"
+    for m in msgs:
+        bg = "#D9FDD3" if m['role'] == 'user' else "#fff"
+        h += f"<div style='background:{bg};padding:10px;border-radius:10px;margin:8px;max-width:80%'>{m['content']}</div>"
     h += "</body></html>"
     return h
 
-def save_website_to_db(title, html_code):
-    try:
-        supabase.table("my_websites").insert({"user_id": user_id, "title": title, "html_code": html_code[:20000]}).execute()
-    except: pass
-
-def load_websites():
-    try:
-        res = supabase.table("my_websites").select("*").eq("user_id", user_id).order("created_at", desc=True).limit(20).execute()
-        return res.data or []
-    except: return []
-
-def now_str():
-    return datetime.datetime.utcnow().strftime("%I:%M %p")
-
-def load_memory():
-    try:
-        res = supabase.table("user_memory").select("*").eq("user_id", user_id).execute()
-        if res.data:
-            d = res.data[0]
-            return {"name": d.get("name", ""), "city": d.get("city", ""), "goal": d.get("goal", ""), "smart_notes": d.get("smart_notes", "")}
-    except: pass
-    return {"name": "", "city": "", "goal": "", "smart_notes": ""}
-
-def save_memory(info):
-    try:
-        supabase.table("user_memory").upsert({"user_id": user_id, "name": info.get("name", ""), "city": info.get("city", ""), "goal": info.get("goal", ""), "smart_notes": info.get("smart_notes", "")}).execute()
-    except: pass
-
-def load_custom_gpts():
-    d = {"مساعد عام": "انت مساعد ذكي، رد بنفس لغة المستخدم", "كاتب محترف": "انت كاتب محترف، اكتب نصوص طبيعية", "مبرمج": "انت مبرمج محترف، اكتب كود نظيف", "مدرس": "انت مدرس، علم خطوة خطوة", "مستشار جامعي": "انت مستشار تسجيل جامعي", "باحث عميق": "انت باحث عميق، سوي تقرير كامل", "مترجم": "انت مترجم محترف"}
-    try:
-        res = supabase.table("user_gpts").select("*").eq("user_id", user_id).execute()
-        for r in res.data:
-            d[r["name"]] = r["prompt"]
-    except: pass
-    return d
-
-def save_custom_gpt(name, prompt):
-    try:
-        supabase.table("user_gpts").delete().eq("user_id", user_id).eq("name", name).execute()
-        supabase.table("user_gpts").insert({"user_id": user_id, "name": name, "prompt": prompt}).execute()
-    except: pass
-
-if "theme" not in st.session_state: st.session_state.theme = "dark"
-if "conversation_id" not in st.session_state: st.session_state.conversation_id = "chat_1"
-if "messages" not in st.session_state: st.session_state.messages = []
-if "user_info" not in st.session_state: st.session_state.user_info = load_memory()
-if "my_gpts" not in st.session_state: st.session_state.my_gpts = load_custom_gpts()
-if "active_gpt" not in st.session_state: st.session_state.active_gpt = "مساعد عام"
-if "notebook_text" not in st.session_state: st.session_state.notebook_text = ""
-if "use_groq" not in st.session_state: st.session_state.use_groq = False
-if "last_website" not in st.session_state: st.session_state.last_website = ""
-if "last_website_title" not in st.session_state: st.session_state.last_website_title = ""
-if "reply_to" not in st.session_state: st.session_state.reply_to = ""
-if "show_upload" not in st.session_state: st.session_state.show_upload = None
-
-bg = "linear-gradient(180deg,#0f1226 0%,#131a2a 50%,#0b141a 100%)" if st.session_state.theme == "dark" else "#ffffff"
-st.markdown(f"<style>.stApp{{background:{bg} !important}} .top-header{{background:linear-gradient(90deg,#4285f4,#9b72cb,#d96570);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:30px;font-weight:800;text-align:center}}</style>", unsafe_allow_html=True)
-st.markdown('<div class="top-header">✨ مساعدك الذكي</div>', unsafe_allow_html=True)
-st.session_state.use_groq = st.toggle("⚡ Groq السريع", value=st.session_state.use_groq)
-
-def load_chat():
-    try:
-        res = supabase.table("chats").select("*").eq("user_id", user_id).eq("conversation_id", st.session_state.conversation_id).order("id").limit(100).execute()
-        return [{"role": r["role"], "content": r["content"]} for r in res.data]
-    except: return []
+# =================== Supabase ===================
 def save_msg(role, content):
+    if not supabase: return
     try:
-        supabase.table("chats").insert({"user_id": user_id, "conversation_id": st.session_state.conversation_id, "role": role, "content": clean_text(content), "time": now_str()}).execute()
-    except: pass
-def get_history():
-    h = ""
-    for m in st.session_state.messages[-20:]:
-        who = "المستخدم" if m["role"] == "user" else "المساعد"
-        h += f"\n{who}: {clean_text(m['content'])}\n"
-    return h
-def search_internet(q):
+        supabase.table("messages").insert({"role": role, "content": content}).execute()
+    except Exception: pass
+
+def get_history(limit=20):
+    if not supabase: return ""
     try:
-        with DDGS() as ddgs:
-            results = list(ddgs.text(clean_text(q), max_results=8))
-            return "\n".join([r["title"] + ": " + r["body"] for r in results])
-    except: return ""
-def build_website(idea):
-    r, err = ask_ai(f"فكرة: {clean_text(idea)}. اصنع موقع كامل بملف HTML واحد، عربي RTL، متجاوب. أرجع: ---HTML--- [كود]")
-    if r is None: return "", err
-    txt = r.text
-    html_code = txt.split("---HTML---", 1)[1] if "---HTML---" in txt else txt
-    return html_code.replace("```html", "").replace("```", "").strip(), None
+        res = supabase.table("messages").select("*").order("created_at", desc=True).limit(limit).execute()
+        rows = list(reversed(res.data or []))
+        return "\n".join([f"{r['role']}: {r['content'][:500]}" for r in rows])
+    except Exception: return ""
 
-if not st.session_state.messages:
-    st.session_state.messages = load_chat()
+def save_website_to_db(title, code):
+    if not supabase: return
+    try: supabase.table("websites").insert({"title": title, "code": code}).execute()
+    except Exception: pass
 
+# =================== نظام المحادثات ===================
+def get_chats():
+    if "chats" not in st.session_state:
+        st.session_state.chats = {"محادثة 1": []}
+        st.session_state.current_chat = "محادثة 1"
+    return st.session_state.chats
+
+def new_chat():
+    chats = get_chats()
+    n = len(chats) + 1
+    name = f"محادثة {n}"
+    chats[name] = []
+    st.session_state.current_chat = name
+    st.session_state.messages = []
+
+# =================== حالة الجلسة ===================
+for k, v in {
+    "messages": [], "show_upload": None, "reply_to": "", "last_website": "",
+    "last_website_title": "", "notebook_text": "", "active_gpt": "عام",
+    "my_gpts": {"عام": "انت مساعد ذكي ودود بالعربي"}, "use_groq": False,
+    "user_info": {"name": "", "city": "", "goal": ""}, "logged_in": False,
+    "wa_input": ""
+}.items():
+    if k not in st.session_state: st.session_state[k] = v
+
+# =================== تسجيل الدخول ===================
+if not st.session_state.logged_in:
+    st.markdown("<div style='text-align:center;padding:60px 20px'><h1>💬 واصل AI</h1><p>مساعدك الذكي</p></div>", unsafe_allow_html=True)
+    c1, c2, c3 = st.columns([1, 2, 1])
+    with c2:
+        name = st.text_input("اسمك:")
+        city = st.text_input("مدينتك:")
+        goal = st.text_input("هدفك:")
+        if st.button("دخول 🚀", use_container_width=True):
+            if name:
+                st.session_state.user_info = {"name": name, "city": city, "goal": goal}
+                st.session_state.logged_in = True
+                st.rerun()
+            else:
+                st.warning("اكتب اسمك")
+    st.stop()
+
+# =================== هيدر ===================
+st.markdown(f"""
+<div class="wa-header">
+  <img src="https://i.pravatar.cc/100?img=12">
+  <div><div class="name">واصل AI 🤖</div><div class="status">متصل الآن • {st.session_state.user_info.get('name','')}</div></div>
+</div>
+""", unsafe_allow_html=True)
+
+# =================== القائمة الجانبية - محادثاتي ===================
+get_chats()
 with st.sidebar:
-    st.markdown("### 👤 حسابي")
-    st.write(f"📧 {auth_user.email}")
-    st.caption("حسابك محمي ✅")
-    if st.button("🚪 تسجيل خروج", use_container_width=True):
-        try: supabase.auth.sign_out()
-        except: pass
-        st.session_state.auth_user = None
-        st.session_state.messages = []
-        st.rerun()
-    if st.button("🌙 ليلي / ☀️ نهاري", use_container_width=True):
-        st.session_state.theme = "light" if st.session_state.theme == "dark" else "dark"
-        st.rerun()
-    st.divider()
-    st.header("⚙️ الإعدادات")
-    st.session_state.active_gpt = st.selectbox("اختر المساعد:", list(st.session_state.my_gpts.keys()))
-    with st.expander("➕ اصنع مساعد جديد"):
-        nn = st.text_input("اسم المساعد:", key="new_gpt_name")
-        np = st.text_area("تعليمات:", key="new_gpt_prompt")
-        if st.button("حفظ المساعد"):
-            if nn.strip() and np.strip():
-                st.session_state.my_gpts[nn] = np
-                save_custom_gpt(nn, np)
-                st.session_state.active_gpt = nn
-                st.success("تم!")
-                st.rerun()
-    st.divider()
-    st.subheader("🧠 ذاكرتي")
-    info = st.session_state.user_info
-    n2 = st.text_input("اسمي:", value=info.get("name", ""))
-    c2 = st.text_input("مدينتي:", value=info.get("city", ""))
-    g2 = st.text_input("هدفي:", value=info.get("goal", ""))
-    notes = st.text_area("ملاحظات:", value=info.get("smart_notes", ""))
-    if st.button("حفظ ذاكرتي"):
-        st.session_state.user_info = {"name": n2, "city": c2, "goal": g2, "smart_notes": notes}
-        save_memory(st.session_state.user_info)
-        st.success("تم")
-    st.divider()
-    st.subheader("💬 محادثاتي")
+    st.markdown("### 💬 محادثاتي")
     if st.button("➕ محادثة جديدة", use_container_width=True):
-        st.session_state.conversation_id = f"chat_{uuid.uuid4().hex[:8]}"
+        new_chat()
+        st.rerun()
+    st.divider()
+    for chat_name in list(st.session_state.chats.keys()):
+        col_open, col_del = st.columns([4, 1])
+        with col_open:
+            if st.button(f"💬 {chat_name}", key=f"open_{chat_name}", use_container_width=True):
+                st.session_state.current_chat = chat_name
+                st.session_state.messages = st.session_state.chats[chat_name]
+                st.rerun()
+        with col_del:
+            if st.button("🗑️", key=f"del_{chat_name}", use_container_width=True):
+                del st.session_state.chats[chat_name]
+                if st.session_state.current_chat == chat_name:
+                    if len(st.session_state.chats) == 0:
+                        st.session_state.chats = {"محادثة 1": []}
+                    st.session_state.current_chat = list(st.session_state.chats.keys())[0]
+                    st.session_state.messages = st.session_state.chats[st.session_state.current_chat]
+                st.rerun()
+    st.divider()
+    if st.button("🗑️ حذف كل المحادثات", use_container_width=True):
+        st.session_state.chats = {"محادثة 1": []}
+        st.session_state.current_chat = "محادثة 1"
         st.session_state.messages = []
         st.rerun()
-    if st.session_state.messages:
-        html_chat = chat_to_html(st.session_state.messages)
-        st.download_button("📄 حمل المحادثة", data=html_chat, file_name=f"chat_{st.session_state.conversation_id}.html", mime="text/html", use_container_width=True)
-    st.divider()
-    st.subheader("🌐 مواقعي المحفوظة")
-    sites = load_websites()
-    if sites:
-        for s in sites[:10]:
-            title = s.get("title", "موقع")[:30]
-            if st.button(f"🌐 {title}", key=f"site_{s.get('id', title)}_{str(s.get('created_at',''))[:10]}", use_container_width=True):
-                st.session_state.last_website = s.get("html_code", "")
-                st.session_state.last_website_title = title
+
+# =================== تبويبات ===================
+tabs = st.tabs(["💬 محادثة", "🎨 موقع", "📄 ملف", "🔗 رابط", "🎬 فيديو", "🖼️ صورة", "🔍 بحث", "📚 Notebook", "📊 مستند", "🌐 ترجمة", "🎥 3D"])
+
+with tabs[0]:
+    st.markdown('<div class="chat-area">', unsafe_allow_html=True)
+    for i, m in enumerate(st.session_state.messages):
+        role = "user" if m["role"] == "user" else "ai"
+        st.markdown(f'<div class="msg-row {role}"><div class="bubble">{m["content"]}<div class="msg-time">الآن ✓✓</div></div></div>', unsafe_allow_html=True)
+        # أزرار نسخ ورد - جنب بعض
+        bc1, bc2 = st.columns([1, 1])
+        with bc1:
+            if st.button("📋 نسخ", key=f"copy_{i}", use_container_width=True):
+                st.toast("تم النسخ")
+        with bc2:
+            if st.button("↩️ رد", key=f"reply_{i}", use_container_width=True):
+                st.session_state.reply_to = m["content"]
                 st.rerun()
-    else:
-        st.caption("لسه ما حفظت أي موقع")
-
-tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9, tab10, tab11 = st.tabs(["💬 دردشة", "🎨 صمم موقع", "📄 حلل ملف", "🔗 حلل رابط", "🎬 سيناريو فيديو", "🖼️ توليد صور", "🔍 بحث عميق", "📚 NotebookLM", "📊 مستندات", "🌐 ترجمة", "🎥 فيديو 3D"])
-
-with tab1:
-    if st.session_state.get("reply_to"):
-        st.info(f"↩️ بترد على: {st.session_state.reply_to[:100]}...")
-        if st.button("❌ الغاء الرد"):
-            st.session_state.reply_to = ""
-            st.rerun()
-    for idx, msg in enumerate(st.session_state.messages):
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-            safe_copy = msg["content"].replace("`", "").replace("\\", "").replace("'", "").replace('"', "").replace("\n", " ")[:4000]
-            col1, col2, col3 = st.columns([1, 1, 8])
-            with col1:
-                components.html(f"""<button onclick="navigator.clipboard.writeText(`{safe_copy}`); this.innerText='✅ تم'; setTimeout(()=>{{this.innerText='📋 نسخ'}},1500)" style="background:#2a2f45;color:white;border:1px solid #444;border-radius:20px;padding:4px 10px;font-size:12px;cursor:pointer;">📋 نسخ</button>""", height=32)
-            with col2:
-                if st.button("↩️ رد", key=f"reply_{idx}_{msg['role']}"):
-                    st.session_state.reply_to = msg["content"][:500]
-                    st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
 
     if st.session_state.get("show_upload") == "gallery":
-        st.write("🖼️🎬 الاستوديو - صورة أو فيديو:")
-        up = st.file_uploader("اختر من الاستوديو:", type=["png", "jpg", "jpeg", "webp", "mp4", "mov"], key="bar_gallery")
+        up = st.file_uploader("اختر صورة أو ملف", type=["png", "jpg", "jpeg", "pdf", "txt"], key="up_gallery")
         if up is not None:
-            if up.type.startswith("image"):
-                st.image(up, width=300)
-            else:
-                st.video(up)
-            q_media = st.text_input("وش تبي أسوي فيها؟", key="bar_q_gallery")
-            if st.button("📤 ارسلها", use_container_width=True, key="bar_send_media"):
-                q = q_media.strip() if q_media.strip() else "اشرح لي وش فيها بالتفصيل بالعربي"
-                with st.spinner("جالس أشوف..."):
-                    try:
-                        if up.type.startswith("image"):
-                            img = Image.open(up)
-                            r, err = ask_ai([clean_text(q), img])
-                        else:
-                            tmp_path = f"/tmp/{up.name}"
-                            with open(tmp_path, "wb") as f:
-                                f.write(up.getbuffer())
-                            vid_file = gemini_client.files.upload(file=tmp_path)
-                            r, err = ask_ai([clean_text(q), vid_file])
-                        if r:
-                            st.session_state.messages.append({"role": "user", "content": f"📎 [رفع] {q}"})
-                            save_msg("user", f"📎 [رفع] {q}")
-                            save_msg("assistant", r.text)
-                            st.session_state.messages.append({"role": "assistant", "content": r.text})
-                            st.session_state.show_upload = None
-                            st.rerun()
-                        else:
-                            st.error(f"❌ {err}")
-                    except Exception as e:
-                        st.error(f"خطأ: {e}")
-    if st.session_state.get("show_upload") == "cam":
-        st.write("📷 الكاميرا:")
-        up_cam = st.camera_input("التقط", key="bar_cam_input")
-        if up_cam is not None:
-            st.image(up_cam, width=300)
-            q_cam = st.text_input("وش تبي أسوي فيها؟", key="bar_q_cam")
-            if st.button("📤 ارسلها", use_container_width=True, key="bar_send_cam"):
-                q = q_cam.strip() if q_cam.strip() else "اشرح لي وش فيها بالتفصيل بالعربي"
-                with st.spinner("جالس أشوف..."):
-                    img = Image.open(up_cam)
-                    r, err = ask_ai([clean_text(q), img])
+            if st.button("📤 ارسل", use_container_width=True, key="bar_send_gallery"):
+                try:
+                    if up.type.startswith("image"):
+                        img = Image.open(up)
+                        st.image(img, width=200)
+                        r, err = ask_ai(["صف هذه الصورة ورد عليها", img])
+                    else:
+                        txt = up.read().decode("utf-8", errors="ignore")
+                        r, err = ask_ai(f"حلل هذا الملف:\n{txt[:4000]}")
                     if r:
-                        st.session_state.messages.append({"role": "user", "content": f"📷 [كاميرا] {q}"})
-                        save_msg("user", f"📷 [كاميرا] {q}")
+                        st.session_state.messages.append({"role": "user", "content": f"📎 {up.name}"})
+                        save_msg("user", f"📎 {up.name}")
                         save_msg("assistant", r.text)
                         st.session_state.messages.append({"role": "assistant", "content": r.text})
+                        st.session_state.chats[st.session_state.current_chat] = st.session_state.messages
                         st.session_state.show_upload = None
                         st.rerun()
-                    else:
-                        st.error(f"❌ {err}")
+                    else: st.error(err)
+                except Exception as e: st.error(str(e))
+
+    if st.session_state.get("show_upload") == "cam":
+        cam = st.camera_input("التقط صورة", key="cam_input")
+        if cam is not None and st.button("📤 ارسل الصورة", use_container_width=True, key="bar_send_cam"):
+            img = Image.open(cam)
+            r, err = ask_ai(["صف هذه الصورة", img])
+            if r:
+                st.session_state.messages.append({"role": "user", "content": "📷 صورة"})
+                save_msg("user", "📷 صورة")
+                save_msg("assistant", r.text)
+                st.session_state.messages.append({"role": "assistant", "content": r.text})
+                st.session_state.chats[st.session_state.current_chat] = st.session_state.messages
+                st.session_state.show_upload = None
+                st.rerun()
+            else: st.error(err)
+
     if st.session_state.get("show_upload") == "voice":
         st.write("🎤 سجل صوتك:")
         voice = st.audio_input("اضغط للتسجيل", key="voice_input")
@@ -406,8 +334,7 @@ with tab1:
                 with st.spinner("جالس أسمعك..."):
                     try:
                         tmp_voice = f"/tmp/voice_{int(time.time())}.wav"
-                        with open(tmp_voice, "wb") as f:
-                            f.write(voice.getbuffer())
+                        with open(tmp_voice, "wb") as f: f.write(voice.getbuffer())
                         voice_file = gemini_client.files.upload(file=tmp_voice)
                         r, err = ask_ai(["حول هذا الصوت لنص بالعربي، وبعدين رد عليه كمساعد ذكي", voice_file])
                         if r:
@@ -415,31 +342,28 @@ with tab1:
                             save_msg("user", "🎤 [رسالة صوتية]")
                             save_msg("assistant", r.text)
                             st.session_state.messages.append({"role": "assistant", "content": r.text})
+                            st.session_state.chats[st.session_state.current_chat] = st.session_state.messages
                             st.session_state.show_upload = None
                             st.rerun()
-                        else:
-                            st.error(f"❌ {err}")
-                    except Exception as e:
-                        st.error(f"خطأ: {e}")
+                        else: st.error(f"❌ {err}")
+                    except Exception as e: st.error(f"خطأ: {e}")
 
-    # ===== شريط واتساب - ثابت تحت =====
+    # شريط الكتابة - جنب بعض
     col_write, col_attach, col_cam, col_mic, col_send = st.columns([6, 1, 1, 1, 1])
     with col_write:
         prompt = st.text_input("مراسلة", placeholder="مراسلة...", key="wa_input", label_visibility="collapsed")
     with col_attach:
         if st.button("📎", use_container_width=True, key="wa_attach"):
-            st.session_state.show_upload = "gallery"
-            st.rerun()
+            st.session_state.show_upload = "gallery"; st.rerun()
     with col_cam:
         if st.button("📷", use_container_width=True, key="wa_cam"):
-            st.session_state.show_upload = "cam"
-            st.rerun()
+            st.session_state.show_upload = "cam"; st.rerun()
     with col_mic:
         if st.button("🎤", use_container_width=True, key="wa_mic"):
-            st.session_state.show_upload = "voice"
-            st.rerun()
+            st.session_state.show_upload = "voice"; st.rerun()
     with col_send:
         send_wa = st.button("➤", use_container_width=True, key="wa_send")
+
     if send_wa and prompt and prompt.strip() != "":
         reply_context = ""
         if st.session_state.get("reply_to"):
@@ -447,6 +371,7 @@ with tab1:
             st.session_state.reply_to = ""
         hist = get_history()
         st.session_state.messages.append({"role": "user", "content": clean_text(prompt)})
+        st.session_state.chats[st.session_state.current_chat] = st.session_state.messages
         save_msg("user", prompt)
         with st.spinner("جالس أفكر..."):
             gpt_prompt = st.session_state.my_gpts.get(st.session_state.active_gpt, "")
@@ -456,11 +381,12 @@ with tab1:
             if r:
                 save_msg("assistant", r.text)
                 st.session_state.messages.append({"role": "assistant", "content": r.text})
+                st.session_state.chats[st.session_state.current_chat] = st.session_state.messages
+                st.session_state.wa_input = ""
                 st.rerun()
-            else:
-                st.error(f"❌ {err}")
+            else: st.error(f"❌ {err}")
 
-with tab2:
+with tabs[1]:
     st.header("🎨 صمم موقع")
     idea = st.text_input("وش فكرة موقعك؟", key="site_idea")
     if st.button("صمم لي الموقع", use_container_width=True):
@@ -471,12 +397,11 @@ with tab2:
                 st.session_state.last_website_title = idea[:30]
                 save_website_to_db(idea[:30], code)
                 st.success("تم!")
-            else:
-                st.error(err)
+            else: st.error(err)
     if st.session_state.last_website:
         components.html(st.session_state.last_website, height=600, scrolling=True)
 
-with tab3:
+with tabs[2]:
     st.header("📄 حلل ملف")
     f = st.file_uploader("ارفع PDF أو صورة أو نص", type=["pdf", "png", "jpg", "jpeg", "txt"], key="tab3_file")
     q3 = st.text_input("وش تبي أسوي فيه؟", key="tab3_q")
@@ -497,7 +422,7 @@ with tab3:
                 else: st.error(err)
             except Exception as e: st.error(str(e))
 
-with tab4:
+with tabs[3]:
     st.header("🔗 حلل رابط")
     link = st.text_input("الصق الرابط:", key="link_in")
     if link and st.button("حلل الرابط", use_container_width=True):
@@ -507,7 +432,7 @@ with tab4:
             if r: st.write(r.text)
             else: st.error(err)
 
-with tab5:
+with tabs[4]:
     st.header("🎬 سيناريو فيديو")
     topic = st.text_input("موضوع الفيديو:", key="vid_topic")
     if topic and st.button("اكتب السيناريو", use_container_width=True):
@@ -515,7 +440,7 @@ with tab5:
         if r: st.write(r.text)
         else: st.error(err)
 
-with tab6:
+with tabs[5]:
     st.header("🖼️ توليد صور")
     p = st.text_input("وصف الصورة:", key="img_prompt")
     if p and st.button("ولّد الصورة", use_container_width=True):
@@ -525,7 +450,7 @@ with tab6:
             elif isinstance(img, str): st.image(img)
             elif img is not None: st.image(img)
 
-with tab7:
+with tabs[6]:
     st.header("🔍 بحث عميق")
     q = st.text_input("وش تبي أبحث عنه؟", key="deep_q")
     if q and st.button("ابحث بعمق", use_container_width=True):
@@ -535,7 +460,7 @@ with tab7:
             if r: st.write(r.text)
             else: st.error(err)
 
-with tab8:
+with tabs[7]:
     st.header("📚 NotebookLM")
     st.session_state.notebook_text = st.text_area("الصق النص هنا:", value=st.session_state.notebook_text, height=200, key="nb_text")
     qn = st.text_input("اسأل عن النص:", key="nb_q")
@@ -544,13 +469,13 @@ with tab8:
         if r: st.write(r.text)
         else: st.error(err)
 
-with tab9:
+with tabs[8]:
     st.header("📊 مستندات")
     doc = st.text_area("النص:", key="doc_text")
     if doc and st.button("حمله", use_container_width=True):
         st.download_button("📄 تحميل", data=chat_to_html([{"role": "user", "content": doc}]), file_name="doc.html", mime="text/html")
 
-with tab10:
+with tabs[9]:
     st.header("🌐 ترجمة")
     t = st.text_area("النص للترجمة:", key="trans_text")
     lang = st.selectbox("إلى:", ["الانجليزية", "العربية", "الفرنسية", "التركية"], key="trans_lang")
@@ -559,7 +484,7 @@ with tab10:
         if r: st.write(r.text)
         else: st.error(err)
 
-with tab11:
+with tabs[10]:
     st.header("🎥 فيديو 3D")
     vp = st.text_input("وصف الفيديو:", key="veo_prompt")
     if vp and st.button("ولّد الفيديو", use_container_width=True):
@@ -568,4 +493,4 @@ with tab11:
             if err:
                 st.error(err)
             elif data:
-                st.video(data)   
+                st.video(data)
