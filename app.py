@@ -10,11 +10,13 @@ import PyPDF2
 
 st.set_page_config(page_title="مساعدك الذكي", layout="wide", initial_sidebar_state="expanded")
 
-# ===== شريط واتساب ثابت تحت =====
+# ===== شريط واتساب ثابت تحت - جديد =====
 st.markdown("""
 <style>
-[data-testid="stMainBlockContainer"] { padding-bottom: 160px !important; }
-.wa-bar { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; background: #1a1a1a !important; padding: 10px 8px !important; z-index: 999 !important; border-top: 1px solid #333 !important; }
+[data-testid="stMainBlockContainer"] { padding-bottom: 180px !important; }
+.wa-bar { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; background: #202c33 !important; padding: 10px 8px 18px 8px !important; z-index: 999999 !important; border-top: 1px solid #333 !important; }
+.wa-bar input { background: #2a3942 !important; color: white !important; border-radius: 25px !important; }
+.wa-bar button { background: #00a884 !important; color: white !important; border-radius: 50% !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -117,7 +119,7 @@ def ask_ai(contents, use_groq=False):
                 last_groq_err = str(e)
                 continue
     if gemini_client:
-        gemini_models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-neon", "gemini-4-carbon"]
+        gemini_models = ["gemini-2.0-flash", "gemini-1.5-flash"]
         for m in gemini_models:
             try:
                 resp = gemini_client.models.generate_content(model=m, contents=contents)
@@ -133,7 +135,7 @@ def generate_image_gemini(prompt):
     prompt = clean_text(prompt)
     if gemini_client:
         try:
-            resp = gemini_client.models.generate_content(model="gemini-nano-banana-3", contents=f"Generate an image: {prompt}, high quality", config=types.GenerateContentConfig(response_modalities=['TEXT', 'IMAGE']))
+            resp = gemini_client.models.generate_content(model="gemini-2.0-flash-preview-image-generation", contents=f"Generate an image: {prompt}, high quality", config=types.GenerateContentConfig(response_modalities=['TEXT', 'IMAGE']))
             for part in resp.candidates[0].content.parts:
                 if part.inline_data is not None:
                     return Image.open(io.BytesIO(part.inline_data.data)), "gemini", None
@@ -342,7 +344,6 @@ with tab1:
                     st.session_state.reply_to = msg["content"][:500]
                     st.rerun()
 
-    # ===== الاستوديو =====
     if st.session_state.get("show_upload") == "gallery":
         st.write("🖼️🎬 الاستوديو - صورة أو فيديو:")
         up = st.file_uploader("اختر من الاستوديو:", type=["png", "jpg", "jpeg", "webp", "mp4", "mov"], key="bar_gallery")
@@ -400,7 +401,7 @@ with tab1:
         st.write("🎤 سجل صوتك:")
         voice = st.audio_input("اضغط للتسجيل", key="voice_input")
         if voice is not None:
-            st.audio(voice) 
+            st.audio(voice)
             if st.button("📤 ارسل الصوت", use_container_width=True, key="bar_send_voice"):
                 with st.spinner("جالس أسمعك..."):
                     try:
@@ -419,9 +420,9 @@ with tab1:
                         else:
                             st.error(f"❌ {err}")
                     except Exception as e:
-                        st.error(f"خطأ: {e} - اسمح للميكروفون من اعدادات المتصفح")
+                        st.error(f"خطأ: {e}")
 
-    # ===== شريط واتساب - كتابة + ازرار في نفس السطر =====
+    # ===== شريط واتساب - ثابت تحت =====
     col_write, col_attach, col_cam, col_mic, col_send = st.columns([6, 1, 1, 1, 1])
     with col_write:
         prompt = st.text_input("مراسلة", placeholder="مراسلة...", key="wa_input", label_visibility="collapsed")
@@ -564,5 +565,7 @@ with tab11:
     if vp and st.button("ولّد الفيديو", use_container_width=True):
         with st.spinner("جالس أولد الفيديو..."):
             data, err = generate_video_veo(vp)
-            if err: st.error(err)
-            elif data: st.video(data)
+            if err:
+                st.error(err)
+            elif data:
+                st.video(data)   
