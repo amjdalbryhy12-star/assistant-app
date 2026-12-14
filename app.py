@@ -345,46 +345,49 @@ with tab1:
                 if st.button("↩️ رد", key=f"reply_{idx}_{msg['role']}"):
                     st.session_state.reply_to = msg["content"][:500]
                     st.rerun()
-    st.divider()
-    up = st.file_uploader("📎 ارفع صورة أو فيديو واسأل عنه", type=["png", "jpg", "jpeg", "mp4", "mov", "webp"], key="chat_upload")
-    up_q = st.text_input("وش تبي أسوي بهذي الصورة / الفيديو؟", placeholder="مثال: اشرح لي وش فيها", key="chat_upload_q")
-    if up is not None:
+        st.divider()
+    with st.form("media_form", clear_on_submit=False):
+        up = st.file_uploader("📎 ارفع صورة أو فيديو واسأل عنه", type=["png", "jpg", "jpeg", "mp4", "mov", "webp"], key="chat_upload")
+        up_q = st.text_input("وش تبي أسوي بهذي الصورة / الفيديو؟", placeholder="مثال: اشرح لي وش فيها", key="chat_upload_q")
+        send_media = st.form_submit_button("📤 ارسل الصورة / الفيديو للمساعد", use_container_width=True)
+
+    if send_media and up is not None:
         if up.type.startswith("image"):
             st.image(up, width=300)
         elif up.type.startswith("video"):
             st.video(up)
-        if st.button("📤 ارسل الصورة / الفيديو للمساعد", use_container_width=True, key="btn_send_media"):
-            if not up_q.strip():
-                up_q = "اشرح لي وش في هذي الصورة / الفيديو بالتفصيل بالعربي"
-            with st.spinner("جالس أشوف..."):
-                try:
-                    if up.type.startswith("image"):
-                        img = Image.open(up)
-                        r, err = ask_ai([clean_text(up_q), img])
-                        if r:
-                            st.session_state.messages.append({"role": "user", "content": f"📎 [رفع صورة] {up_q}"})
-                            save_msg("user", f"📎 [رفع صورة] {up_q}")
-                            save_msg("assistant", r.text)
-                            st.session_state.messages.append({"role": "assistant", "content": r.text})
-                            st.rerun()
-                        else:
-                            st.error(f"❌ {err}")
+        q = up_q.strip() if up_q.strip() else "اشرح لي وش في هذي الصورة / الفيديو بالتفصيل بالعربي"
+        with st.spinner("جالس أشوف..."):
+            try:
+                if up.type.startswith("image"):
+                    img = Image.open(up)
+                    r, err = ask_ai([clean_text(q), img])
+                    if r:
+                        st.session_state.messages.append({"role": "user", "content": f"📎 [رفع صورة] {q}"})
+                        save_msg("user", f"📎 [رفع صورة] {q}")
+                        save_msg("assistant", r.text)
+                        st.session_state.messages.append({"role": "assistant", "content": r.text})
+                        st.rerun()
                     else:
-                        tmp_path = f"/tmp/{up.name}"
-                        with open(tmp_path, "wb") as f:
-                            f.write(up.getbuffer())
-                        vid_file = gemini_client.files.upload(file=tmp_path)
-                        r, err = ask_ai([clean_text(up_q), vid_file])
-                        if r:
-                            st.session_state.messages.append({"role": "user", "content": f"🎬 [رفع فيديو] {up_q}"})
-                            save_msg("user", f"🎬 [رفع فيديو] {up_q}")
-                            save_msg("assistant", r.text)
-                            st.session_state.messages.append({"role": "assistant", "content": r.text})
-                            st.rerun()
-                        else:
-                            st.error(f"❌ {err}")
-                except Exception as e:
-                    st.error(f"خطأ: {e}")
+                        st.error(f"❌ {err}")
+                else:
+                    tmp_path = f"/tmp/{up.name}"
+                    with open(tmp_path, "wb") as f:
+                        f.write(up.getbuffer())
+                    vid_file = gemini_client.files.upload(file=tmp_path)
+                    r, err = ask_ai([clean_text(q), vid_file])
+                    if r:
+                        st.session_state.messages.append({"role": "user", "content": f"🎬 [رفع فيديو] {q}"})
+                        save_msg("user", f"🎬 [رفع فيديو] {q}")
+                        save_msg("assistant", r.text)
+                        st.session_state.messages.append({"role": "assistant", "content": r.text})
+                        st.rerun()
+                    else:
+                        st.error(f"❌ {err}")
+            except Exception as e:
+                st.error(f"خطأ: {e}")
+    elif send_media and up is None:
+        st.warning("ارفع صورة أولاً")
     prompt = st.chat_input("اكتب رسالتك هنا...")
     if prompt:
         reply_context = ""
