@@ -1,8 +1,8 @@
 streamlit
-google-genai
-duckduckgo-search
+google-generativeai
+groq
 supabase
-gTTS
 PyPDF2
 Pillow
-groq
+requests
+streamlit-option-menu
