@@ -10,7 +10,14 @@ import PyPDF2
 
 st.set_page_config(page_title="مساعدك الذكي", layout="wide", initial_sidebar_state="expanded")
 
-# ============ مفاتيح ============
+# ===== شريط واتساب ثابت تحت =====
+st.markdown("""
+<style>
+[data-testid="stMainBlockContainer"] { padding-bottom: 160px !important; }
+.wa-bar { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; background: #1a1a1a !important; padding: 10px 8px !important; z-index: 999 !important; border-top: 1px solid #333 !important; }
+</style>
+""", unsafe_allow_html=True)
+
 try:
     gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 except:
@@ -23,7 +30,6 @@ except:
 
 supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
-# ============ تسجيل دخول ============
 if "auth_user" not in st.session_state:
     st.session_state.auth_user = None
 if st.session_state.auth_user is None:
@@ -62,7 +68,6 @@ if st.session_state.auth_user is None:
 user_id = st.session_state.user_id
 auth_user = st.session_state.auth_user
 
-# ============ حماية ============
 if "rate_times" not in st.session_state:
     st.session_state.rate_times = []
 def check_rate_limit(limit=20, window=60):
@@ -80,8 +85,6 @@ def clean_text(text):
     text = re.sub(r'<iframe.*?</iframe>', '', text, flags=re.IGNORECASE|re.DOTALL)
     text = re.sub(r'on\w+\s*=', '', text, flags=re.IGNORECASE)
     return text[:10000]
-def safe_display(text):
-    return html.escape(text)
 
 def validate_file(uploaded):
     if uploaded is None:
@@ -94,7 +97,6 @@ def validate_file(uploaded):
         return False, f"نوع الملف {ext} ممنوع"
     return True, "ok"
 
-# ============ ذكاء ============
 def ask_ai(contents, use_groq=False):
     if not check_rate_limit():
         return None, "وصلت للحد - انتظر دقيقة ⏳"
@@ -147,11 +149,7 @@ def generate_video_veo(prompt):
     if not check_rate_limit(limit=3, window=300):
         return None, "وصلت لحد الفيديو - انتظر 5 دقائق"
     try:
-        op = gemini_client.models.generate_videos(
-            model="veo-3.1-generate-preview",
-            prompt=f"3D animated cinematic video, Pixar style, {clean_text(prompt)}, ultra realistic, dramatic lighting, smooth camera movement, 4K",
-            config={"aspect_ratio": "16:9"}
-        )
+        op = gemini_client.models.generate_videos(model="veo-3.1-generate-preview", prompt=f"3D animated cinematic video, Pixar style, {clean_text(prompt)}, ultra realistic, dramatic lighting, smooth camera movement, 4K", config={"aspect_ratio": "16:9"})
         while not op.done:
             time.sleep(10)
             op = gemini_client.operations.get(op)
@@ -163,7 +161,6 @@ def generate_video_veo(prompt):
     except Exception as e:
         return None, str(e)
 
-# ============ دوال مساعدة ============
 def chat_to_html(messages):
     h = "<html dir='rtl'><head><meta charset='utf-8'><style>body{font-family:Arial;direction:rtl;text-align:right;padding:20px} .user{background:#4285f4;color:white;padding:10px;border-radius:10px;margin:10px 0} .ai{background:#f0f0f0;padding:10px;border-radius:10px;margin:10px 0}</style></head><body><h1>محادثتي</h1>"
     for m in messages:
@@ -228,6 +225,7 @@ if "use_groq" not in st.session_state: st.session_state.use_groq = False
 if "last_website" not in st.session_state: st.session_state.last_website = ""
 if "last_website_title" not in st.session_state: st.session_state.last_website_title = ""
 if "reply_to" not in st.session_state: st.session_state.reply_to = ""
+if "show_upload" not in st.session_state: st.session_state.show_upload = None
 
 bg = "linear-gradient(180deg,#0f1226 0%,#131a2a 50%,#0b141a 100%)" if st.session_state.theme == "dark" else "#ffffff"
 st.markdown(f"<style>.stApp{{background:{bg} !important}} .top-header{{background:linear-gradient(90deg,#4285f4,#9b72cb,#d96570);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:30px;font-weight:800;text-align:center}}</style>", unsafe_allow_html=True)
@@ -265,7 +263,6 @@ def build_website(idea):
 if not st.session_state.messages:
     st.session_state.messages = load_chat()
 
-# ============ القائمة الجانبية ============
 with st.sidebar:
     st.markdown("### 👤 حسابي")
     st.write(f"📧 {auth_user.email}")
@@ -325,7 +322,6 @@ with st.sidebar:
     else:
         st.caption("لسه ما حفظت أي موقع")
 
-# ============ 11 تاب ============
 tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9, tab10, tab11 = st.tabs(["💬 دردشة", "🎨 صمم موقع", "📄 حلل ملف", "🔗 حلل رابط", "🎬 سيناريو فيديو", "🖼️ توليد صور", "🔍 بحث عميق", "📚 NotebookLM", "📊 مستندات", "🌐 ترجمة", "🎥 فيديو 3D"])
 
 with tab1:
@@ -345,55 +341,105 @@ with tab1:
                 if st.button("↩️ رد", key=f"reply_{idx}_{msg['role']}"):
                     st.session_state.reply_to = msg["content"][:500]
                     st.rerun()
-            st.divider()
-    st.write("📎 ارفع من الاستوديو:")
-    choice = st.radio("من وين تبي؟", ["🖼️🎬 من الاستوديو (صورة أو فيديو)", "📷 من الكاميرا"], horizontal=True, key="media_choice")
 
-    up = None
-    if choice == "📷 من الكاميرا":
-        up = st.camera_input("التقط صورة", key="cam_input")
-        up_q = st.text_input("وش تبي أسوي فيها؟", placeholder="مثال: اشرح لي وش فيها", key="cam_q")
-    else:
-        # زر يفتح الاستوديو - فيه صور وفيديو
-        components.html("""
-            <input type="file" id="gal" accept="image/*,video/*" style="display:none">
-            <button onclick="document.getElementById('gal').click()" style="width:100%;padding:12px;background:#4285f4;color:white;border:none;border-radius:10px;font-size:16px;">🖼️🎬 اضغط هنا - الاستوديو (صورة أو فيديو)</button>
-            <p style="text-align:center;color:#aaa;font-size:13px;">بيفتح لك الاستوديو، فيه الصور والفيديو مع بعض</p>
-        """, height=80)
-        st.info("لما يفتح لك الاختيار، اضغط على (الصور / المعرض / Gallery) - بتلاقي فيها الصور والفيديو")
-        up = st.file_uploader("اختر من الاستوديو:", type=["png", "jpg", "jpeg", "webp", "mp4", "mov"], key="chat_upload2", label_visibility="collapsed")
-        up_q = st.text_input("وش تبي أسوي فيها؟", placeholder="مثال: اشرح لي وش فيها", key="chat_upload_q2")
-
-    if up is not None:
-        if up.type.startswith("image"):
-            st.image(up, width=300)
-        elif up.type.startswith("video"):
-            st.video(up)
-        if st.button("📤 ارسلها للمساعد", use_container_width=True, key="btn_send_media2"):
-            q = up_q.strip() if up_q.strip() else "اشرح لي وش في هذي الصورة / الفيديو بالتفصيل بالعربي"
-            with st.spinner("جالس أشوف..."):
-                try:
-                    if up.type.startswith("image"):
-                        img = Image.open(up)
-                        r, err = ask_ai([clean_text(q), img])
-                    else:
-                        tmp_path = f"/tmp/{up.name}"
-                        with open(tmp_path, "wb") as f:
-                            f.write(up.getbuffer())
-                        vid_file = gemini_client.files.upload(file=tmp_path)
-                        r, err = ask_ai([clean_text(q), vid_file])
+    # ===== الاستوديو =====
+    if st.session_state.get("show_upload") == "gallery":
+        st.write("🖼️🎬 الاستوديو - صورة أو فيديو:")
+        up = st.file_uploader("اختر من الاستوديو:", type=["png", "jpg", "jpeg", "webp", "mp4", "mov"], key="bar_gallery")
+        if up is not None:
+            if up.type.startswith("image"):
+                st.image(up, width=300)
+            else:
+                st.video(up)
+            q_media = st.text_input("وش تبي أسوي فيها؟", key="bar_q_gallery")
+            if st.button("📤 ارسلها", use_container_width=True, key="bar_send_media"):
+                q = q_media.strip() if q_media.strip() else "اشرح لي وش فيها بالتفصيل بالعربي"
+                with st.spinner("جالس أشوف..."):
+                    try:
+                        if up.type.startswith("image"):
+                            img = Image.open(up)
+                            r, err = ask_ai([clean_text(q), img])
+                        else:
+                            tmp_path = f"/tmp/{up.name}"
+                            with open(tmp_path, "wb") as f:
+                                f.write(up.getbuffer())
+                            vid_file = gemini_client.files.upload(file=tmp_path)
+                            r, err = ask_ai([clean_text(q), vid_file])
+                        if r:
+                            st.session_state.messages.append({"role": "user", "content": f"📎 [رفع] {q}"})
+                            save_msg("user", f"📎 [رفع] {q}")
+                            save_msg("assistant", r.text)
+                            st.session_state.messages.append({"role": "assistant", "content": r.text})
+                            st.session_state.show_upload = None
+                            st.rerun()
+                        else:
+                            st.error(f"❌ {err}")
+                    except Exception as e:
+                        st.error(f"خطأ: {e}")
+    if st.session_state.get("show_upload") == "cam":
+        st.write("📷 الكاميرا:")
+        up_cam = st.camera_input("التقط", key="bar_cam_input")
+        if up_cam is not None:
+            st.image(up_cam, width=300)
+            q_cam = st.text_input("وش تبي أسوي فيها؟", key="bar_q_cam")
+            if st.button("📤 ارسلها", use_container_width=True, key="bar_send_cam"):
+                q = q_cam.strip() if q_cam.strip() else "اشرح لي وش فيها بالتفصيل بالعربي"
+                with st.spinner("جالس أشوف..."):
+                    img = Image.open(up_cam)
+                    r, err = ask_ai([clean_text(q), img])
                     if r:
-                        st.session_state.messages.append({"role": "user", "content": f"📎 [رفع] {q}"})
-                        save_msg("user", f"📎 [رفع] {q}")
+                        st.session_state.messages.append({"role": "user", "content": f"📷 [كاميرا] {q}"})
+                        save_msg("user", f"📷 [كاميرا] {q}")
                         save_msg("assistant", r.text)
                         st.session_state.messages.append({"role": "assistant", "content": r.text})
+                        st.session_state.show_upload = None
                         st.rerun()
                     else:
                         st.error(f"❌ {err}")
-                except Exception as e:
-                    st.error(f"خطأ: {e}")
-    prompt = st.chat_input("اكتب رسالتك هنا...")
-    if prompt:
+    if st.session_state.get("show_upload") == "voice":
+        st.write("🎤 سجل صوتك:")
+        voice = st.audio_input("اضغط للتسجيل", key="voice_input")
+        if voice is not None:
+            st.audio(voice)
+                        if st.button("📤 ارسل الصوت", use_container_width=True, key="bar_send_voice"):
+                with st.spinner("جالس أسمعك..."):
+                    try:
+                        tmp_voice = f"/tmp/voice_{int(time.time())}.wav"
+                        with open(tmp_voice, "wb") as f:
+                            f.write(voice.getbuffer())
+                        voice_file = gemini_client.files.upload(file=tmp_voice)
+                        r, err = ask_ai(["حول هذا الصوت لنص بالعربي، وبعدين رد عليه كمساعد ذكي", voice_file])
+                        if r:
+                            st.session_state.messages.append({"role": "user", "content": "🎤 [رسالة صوتية]"})
+                            save_msg("user", "🎤 [رسالة صوتية]")
+                            save_msg("assistant", r.text)
+                            st.session_state.messages.append({"role": "assistant", "content": r.text})
+                            st.session_state.show_upload = None
+                            st.rerun()
+                        else:
+                            st.error(f"❌ {err}")
+                    except Exception as e:
+                        st.error(f"خطأ: {e} - اسمح للميكروفون من اعدادات المتصفح")
+
+    # ===== شريط واتساب - كتابة + ازرار في نفس السطر =====
+    col_write, col_attach, col_cam, col_mic, col_send = st.columns([6, 1, 1, 1, 1])
+    with col_write:
+        prompt = st.text_input("مراسلة", placeholder="مراسلة...", key="wa_input", label_visibility="collapsed")
+    with col_attach:
+        if st.button("📎", use_container_width=True, key="wa_attach"):
+            st.session_state.show_upload = "gallery"
+            st.rerun()
+    with col_cam:
+        if st.button("📷", use_container_width=True, key="wa_cam"):
+            st.session_state.show_upload = "cam"
+            st.rerun()
+    with col_mic:
+        if st.button("🎤", use_container_width=True, key="wa_mic"):
+            st.session_state.show_upload = "voice"
+            st.rerun()
+    with col_send:
+        send_wa = st.button("➤", use_container_width=True, key="wa_send")
+    if send_wa and prompt and prompt.strip() != "":
         reply_context = ""
         if st.session_state.get("reply_to"):
             reply_context = f"\nالمستخدم يرد على هذه الرسالة: {st.session_state.reply_to}\n"
@@ -415,167 +461,108 @@ with tab1:
 
 with tab2:
     st.header("🎨 صمم موقع")
-    if st.session_state.last_website:
-        st.success(f"عرض: {st.session_state.last_website_title}")
-        components.html(st.session_state.last_website, height=600, scrolling=True)
-        st.download_button("حمل هذا الموقع", data=st.session_state.last_website, file_name="website.html", mime="text/html")
-        if st.button("عرض موقع جديد"):
-            st.session_state.last_website = ""
-            st.rerun()
-    idea = st.text_area("وش فكرتك؟", placeholder="مثال: موقع تسجيل جامعي", key="web_idea")
-    if st.button("اصنع لي الموقع الحين", use_container_width=True, key="btn_web"):
-        if idea.strip():
-            html_code, err = build_website(idea)
-            if html_code:
-                st.session_state.last_website = html_code
+    idea = st.text_input("وش فكرة موقعك؟", key="site_idea")
+    if st.button("صمم لي الموقع", use_container_width=True):
+        with st.spinner("جالس أصمم..."):
+            code, err = build_website(idea)
+            if code:
+                st.session_state.last_website = code
                 st.session_state.last_website_title = idea[:30]
-                save_website_to_db(idea[:50], html_code)
-                components.html(html_code, height=600, scrolling=True)
-                st.download_button("حمل الموقع", data=html_code, file_name="website.html", mime="text/html")
-                st.success("تم حفظ الموقع ✅")
+                save_website_to_db(idea[:30], code)
+                st.success("تم!")
             else:
-                st.error(f"❌ {err}")
+                st.error(err)
+    if st.session_state.last_website:
+        components.html(st.session_state.last_website, height=600, scrolling=True)
 
 with tab3:
     st.header("📄 حلل ملف")
-    uploaded = st.file_uploader("ارفع ملف (حد 10MB)", type=["pdf", "png", "jpg", "jpeg", "txt"], key="file_up")
-    if st.button("حلل الملف", use_container_width=True, key="btn_file"):
-        if uploaded is not None:
-            ok, msg = validate_file(uploaded)
-            if not ok:
-                st.error(f"❌ {msg}")
-            else:
-                with st.spinner("جالس أحلل..."):
-                    if uploaded.name.endswith(".pdf"):
-                        reader = PyPDF2.PdfReader(uploaded)
-                        text = "\n".join([p.extract_text() or "" for p in reader.pages[:5]])
-                        r, err = ask_ai(f"لخص هذا النص بالعربي:\n{clean_text(text)[:8000]}")
-                        st.write(r.text if r else f"خطأ: {err}")
-                    elif uploaded.type.startswith("image"):
-                        r, err = ask_ai(["اشرح هذي الصورة بالعربي", Image.open(uploaded)])
-                        st.write(r.text if r else f"خطأ: {err}")
-                    else:
-                        text = uploaded.read().decode("utf-8", errors="ignore")[:8000]
-                        r, err = ask_ai(f"لخص هذا النص:\n{clean_text(text)}")
-                        st.write(r.text if r else f"خطأ: {err}")
+    f = st.file_uploader("ارفع PDF أو صورة أو نص", type=["pdf", "png", "jpg", "jpeg", "txt"], key="tab3_file")
+    q3 = st.text_input("وش تبي أسوي فيه؟", key="tab3_q")
+    if f is not None and q3 and st.button("حلل", use_container_width=True):
+        with st.spinner("جالس أحلل..."):
+            try:
+                if f.name.endswith(".pdf"):
+                    reader = PyPDF2.PdfReader(f)
+                    txt = "\n".join([p.extract_text() or "" for p in reader.pages[:5]])
+                    r, err = ask_ai(f"{q3}\nالنص:\n{txt[:4000]}")
+                elif f.type.startswith("image"):
+                    img = Image.open(f)
+                    r, err = ask_ai([clean_text(q3), img])
+                else:
+                    txt = f.read().decode("utf-8", errors="ignore")
+                    r, err = ask_ai(f"{q3}\n{txt[:4000]}")
+                if r: st.write(r.text)
+                else: st.error(err)
+            except Exception as e: st.error(str(e))
 
 with tab4:
     st.header("🔗 حلل رابط")
-    link_input = st.text_input("الصق الرابط:")
-    link_q = st.selectbox("وش تبي؟", ["كيف أحمي موقعي", "اشرح لي كيف صمموا هذا الموقع", "صمم لي موقع مثله بالضبط"])
-    if st.button("حلل الرابط الحين", use_container_width=True, key="btn_link"):
-        if link_input.strip():
-            if not link_input.startswith("http"):
-                st.error("الرابط لازم يبدأ بـ http")
-            else:
-                info = search_internet(link_input)
-                if "صمم" in link_q:
-                    html_code, err = build_website(f"صمم موقع مثل: {link_input} معلومات: {info}")
-                    if html_code:
-                        save_website_to_db(f"مثل {link_input[:30]}", html_code)
-                        components.html(html_code, height=600, scrolling=True)
-                    else:
-                        st.error(f"خطأ: {err}")
-                else:
-                    r, err = ask_ai(f"اشرح كيف صمموا هذا الرابط وكيف أحمي موقعي: {clean_text(link_input)} معلومات: {info}")
-                    st.write(r.text if r else f"خطأ: {err}")
+    link = st.text_input("الصق الرابط:", key="link_in")
+    if link and st.button("حلل الرابط", use_container_width=True):
+        with st.spinner("جالس أبحث..."):
+            info = search_internet(link)
+            r, err = ask_ai(f"حلل هذا الرابط: {link}\nمعلومات:\n{info}\nاعطني ملخص كامل")
+            if r: st.write(r.text)
+            else: st.error(err)
 
 with tab5:
     st.header("🎬 سيناريو فيديو")
-    vp = st.text_area("وش فكرة الفيديو؟", key="video_prompt")
-    if st.button("اصنع السيناريو", use_container_width=True, key="btn_video"):
-        if vp.strip():
-            r, err = ask_ai(f"اصنع سيناريو فيديو كامل لفكرة: {clean_text(vp)}")
-            st.write(r.text if r else f"خطأ: {err}")
+    topic = st.text_input("موضوع الفيديو:", key="vid_topic")
+    if topic and st.button("اكتب السيناريو", use_container_width=True):
+        r, err = ask_ai(f"اكتب سيناريو فيديو كامل عن: {topic}، مقدمة + مشاهد + خاتمة + هاشتاقات")
+        if r: st.write(r.text)
+        else: st.error(err)
 
 with tab6:
-    st.header("🖼️ توليد صور - Gemini حقيقي")
-    img_prompt = st.text_input("اوصف الصورة:", placeholder="مثال: شاب في مدينة وقت الغروب")
-    if st.button("ولد الصورة بـ Gemini", use_container_width=True, key="btn_img"):
-        if img_prompt.strip():
-            with st.spinner("جالس أولد الصورة..."):
-                result, source, err = generate_image_gemini(img_prompt)
-                if result is not None:
-                    if source == "gemini":
-                        st.image(result, caption=img_prompt)
-                        st.success("تم بـ Gemini ✅")
-                        buf = io.BytesIO()
-                        result.save(buf, format="PNG")
-                        st.download_button("حمل الصورة", data=buf.getvalue(), file_name="image.png", mime="image/png")
-                    else:
-                        st.image(result, caption=f"{img_prompt} - Pollinations")
-                        st.info("Gemini كان مضغوط، استخدمت البديل")
-                else:
-                    st.error(f"خطأ: {err}")
+    st.header("🖼️ توليد صور")
+    p = st.text_input("وصف الصورة:", key="img_prompt")
+    if p and st.button("ولّد الصورة", use_container_width=True):
+        with st.spinner("جالس أرسم..."):
+            img, src, err = generate_image_gemini(p)
+            if err: st.error(err)
+            elif isinstance(img, str): st.image(img)
+            elif img is not None: st.image(img)
 
 with tab7:
     st.header("🔍 بحث عميق")
-    deep_q = st.text_input("وش تبي أبحث عنه بعمق؟")
-    if st.button("ابحث بعمق", use_container_width=True, key="btn_deep"):
-        if deep_q.strip():
-            info = search_internet(deep_q)
-            r, err = ask_ai(f"سوي تقرير بحث عميق عن: {clean_text(deep_q)}. المصادر: {info}")
-            st.write(r.text if r else f"خطأ: {err}")
+    q = st.text_input("وش تبي أبحث عنه؟", key="deep_q")
+    if q and st.button("ابحث بعمق", use_container_width=True):
+        with st.spinner("جالس أبحث..."):
+            info = search_internet(q)
+            r, err = ask_ai(f"سوي تقرير عميق عن: {q}\nمعلومات:\n{info}\nتقرير كامل منظم")
+            if r: st.write(r.text)
+            else: st.error(err)
 
 with tab8:
     st.header("📚 NotebookLM")
-    nb_file = st.file_uploader("ارفع ملفك", type=["pdf", "txt"], key="nb")
-    if nb_file is not None:
-        ok, msg = validate_file(nb_file)
-        if not ok:
-            st.error(msg)
-        else:
-            if nb_file.name.endswith(".pdf"):
-                reader = PyPDF2.PdfReader(nb_file)
-                st.session_state.notebook_text = "\n".join([p.extract_text() or "" for p in reader.pages])
-            else:
-                st.session_state.notebook_text = nb_file.read().decode("utf-8", errors="ignore")
-            st.success(f"تم تحميل {len(st.session_state.notebook_text)} حرف")
-    nb_q = st.text_input("اسأل عن ملفك فقط:", key="nb_q")
-    if st.button("اسأل Notebook", use_container_width=True, key="btn_nb"):
-        if st.session_state.notebook_text and nb_q.strip():
-            r, err = ask_ai(f"جاوب فقط من هذا النص:\n{st.session_state.notebook_text[:12000]}\nالسؤال: {clean_text(nb_q)}")
-            st.write(r.text if r else f"خطأ: {err}")
+    st.session_state.notebook_text = st.text_area("الصق النص هنا:", value=st.session_state.notebook_text, height=200, key="nb_text")
+    qn = st.text_input("اسأل عن النص:", key="nb_q")
+    if qn and st.button("اسأل", use_container_width=True):
+        r, err = ask_ai(f"النص:\n{st.session_state.notebook_text[:4000]}\nالسؤال: {qn}")
+        if r: st.write(r.text)
+        else: st.error(err)
 
 with tab9:
     st.header("📊 مستندات")
-    doc_text = st.text_area("الصق النص هنا:", height=200, key="doc_text")
-    if st.button("لخص المستند", use_container_width=True, key="btn_doc"):
-        if doc_text.strip():
-            r, err = ask_ai(f"لخص هذا المستند في نقاط واضحة بالعربي:\n{clean_text(doc_text)[:10000]}")
-            if r:
-                st.write(r.text)
-            else:
-                st.error(f"خطأ: {err}")
+    doc = st.text_area("النص:", key="doc_text")
+    if doc and st.button("حمله", use_container_width=True):
+        st.download_button("📄 تحميل", data=chat_to_html([{"role": "user", "content": doc}]), file_name="doc.html", mime="text/html")
 
 with tab10:
     st.header("🌐 ترجمة")
-    tr_text = st.text_area("النص للترجمة:", key="tr_text")
-    tr_lang = st.selectbox("إلى:", ["الإنجليزية", "العربية", "الفرنسية", "الإسبانية", "التركية"])
-    if st.button("ترجم", use_container_width=True, key="btn_tr"):
-        if tr_text.strip():
-            r, err = ask_ai(f"ترجم هذا النص إلى {tr_lang} بدقة:\n{clean_text(tr_text)}")
-            if r:
-                st.write(r.text)
-            else:
-                st.error(f"خطأ: {err}")
+    t = st.text_area("النص للترجمة:", key="trans_text")
+    lang = st.selectbox("إلى:", ["الانجليزية", "العربية", "الفرنسية", "التركية"], key="trans_lang")
+    if t and st.button("ترجم", use_container_width=True):
+        r, err = ask_ai(f"ترجم هذا النص إلى {lang}:\n{t}")
+        if r: st.write(r.text)
+        else: st.error(err)
 
 with tab11:
-    st.header("🎥 أنشئ فيديو 3D مذهل")
-    st.info("اكتب فكرة الفيديو، و Veo بيولده لك في 1-2 دقيقة")
-    vid_prompt = st.text_area("اوصف الفيديو:", placeholder="مثال: شاب يطير فوق مدينة مستقبلية وقت الغروب، ستايل Pixar", key="vid_prompt")
-    vid_style = st.selectbox("ستايل الفيديو:", ["Pixar 3D", "Anime 3D", "واقعي Realistic", "كرتون"])
-    if st.button("🎬 أنشئ الفيديو 3D", use_container_width=True, key="btn_vid3d"):
-        if vid_prompt.strip():
-            full_prompt = f"{vid_prompt} - style: {vid_style}"
-            with st.spinner("جالس أولد الفيديو 3D... ممكن ياخذ 1-2 دقيقة، لا تسكر الصفحة..."):
-                data, err = generate_video_veo(full_prompt)
-                if data:
-                    st.video(data)
-                    st.success("تم ✅")
-                    st.download_button("📥 حمل الفيديو", data=data, file_name="video_3d.mp4", mime="video/mp4")
-                else:
-                    st.error(f"❌ {err}")
-                    st.warning("لو طلع خطأ Billing، معناها Veo يحتاج حساب مدفوع - جرب توليد الصور في tab6 وحولها فيديو في CapCut")
-        else:
-            st.warning("اكتب فكرة الفيديو أولا")
+    st.header("🎥 فيديو 3D")
+    vp = st.text_input("وصف الفيديو:", key="veo_prompt")
+    if vp and st.button("ولّد الفيديو", use_container_width=True):
+        with st.spinner("جالس أولد الفيديو..."):
+            data, err = generate_video_veo(vp)
+            if err: st.error(err)
+            elif data: st.video(data)
