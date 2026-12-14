@@ -21,19 +21,6 @@ st.markdown("""
 header { visibility: hidden; }
 .block-container { padding: 0 !important; max-width: 100% !important; }
 .main .block-container { padding-bottom: 90px !important; }
-
-/* خلي الأعمدة جنب بعض - لا فوق بعض */
-div[data-testid="stHorizontalBlock"] {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    gap: 6px !important;
-}
-div[data-testid="stHorizontalBlock"] > div {
-    flex: 1 !important;
-    min-width: 0 !important;
-}
-
 .wa-header {
   background: #075E54; color: white; padding: 10px 14px;
   display: flex; align-items: center; gap: 10px;
@@ -54,10 +41,10 @@ div[data-testid="stHorizontalBlock"] > div {
 .msg-row.user .bubble { background: #D9FDD3; border-top-left-radius: 0; }
 .msg-row.ai .bubble { background: #fff; border-top-right-radius: 0; }
 .msg-time { font-size: 10px; color: #888; text-align: left; margin-top: 4px; }
-.msg-actions { display: flex !important; flex-direction: row !important; gap: 8px !important; margin-top: 6px; }
-.wa-bar {
-  position: fixed; bottom: 0; left: 0; right: 0; z-index: 999;
-  background: #F0F2F5; padding: 8px; display: flex; gap: 6px; align-items: center;
+input[type="text"], textarea, select {
+    background: white !important;
+    color: black !important;
+    border: 1px solid #ddd !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -212,21 +199,49 @@ for k, v in {
 }.items():
     if k not in st.session_state: st.session_state[k] = v
 
-# =================== تسجيل الدخول ===================
+# =================== تسجيل الدخول الحقيقي - Supabase Auth ===================
 if not st.session_state.logged_in:
-    st.markdown("<div style='text-align:center;padding:60px 20px'><h1>💬 واصل AI</h1><p>مساعدك الذكي</p></div>", unsafe_allow_html=True)
-    c1, c2, c3 = st.columns([1, 2, 1])
-    with c2:
-        name = st.text_input("اسمك:")
-        city = st.text_input("مدينتك:")
-        goal = st.text_input("هدفك:")
-        if st.button("دخول 🚀", use_container_width=True):
-            if name:
-                st.session_state.user_info = {"name": name, "city": city, "goal": goal}
-                st.session_state.logged_in = True
-                st.rerun()
+    st.markdown("<div style='text-align:center;padding:40px 20px'><h1 style='color:#075E54'>💬 واصل AI</h1><p style='color:#555'>مساعدك الذكي</p></div>", unsafe_allow_html=True)
+    tab_login, tab_signup = st.tabs(["🔑 دخول", "📝 تسجيل جديد"])
+    with tab_login:
+        email = st.text_input("📧 إيميلك:", key="login_email")
+        password = st.text_input("🔒 كلمة السر:", type="password", key="login_pass")
+        if st.button("دخول 🚀", use_container_width=True, key="btn_login"):
+            if not supabase:
+                st.error("Supabase مو مربوط")
+            elif email and password:
+                try:
+                    res = supabase.auth.sign_in_with_password({"email": email, "password": password})
+                    if res.user:
+                        st.session_state.user_info = {"name": email, "email": email, "user_id": res.user.id}
+                        st.session_state.logged_in = True
+                        st.rerun()
+                except Exception as e:
+                    st.error(f"خطأ في الدخول: {e}")
             else:
-                st.warning("اكتب اسمك")
+                st.warning("اكتب إيميل وكلمة سر")
+    with tab_signup:
+        email2 = st.text_input("📧 إيميلك الجديد:", key="signup_email")
+        password2 = st.text_input("🔒 كلمة سر جديدة:", type="password", key="signup_pass")
+        password3 = st.text_input("🔒 أكد كلمة السر:", type="password", key="signup_pass2")
+        if st.button("إنشاء حساب ✨", use_container_width=True, key="btn_signup"):
+            if not supabase:
+                st.error("Supabase مو مربوط")
+            elif not email2 or "@" not in email2:
+                st.warning("اكتب إيميل صحيح")
+            elif len(password2) < 6:
+                st.warning("كلمة السر لازم 6 أحرف على الأقل")
+            elif password2 != password3:
+                st.warning("كلمتين السر مو متطابقة")
+            else:
+                try:
+                    res = supabase.auth.sign_up({"email": email2, "password": password2})
+                    if res.user:
+                        st.success("تم إنشاء الحساب! الحين سجل دخول من تبويب الدخول")
+                    else:
+                        st.info("تم إرسال رسالة تأكيد لإيميلك، أكدها وبعدين سجل دخول")
+                except Exception as e:
+                    st.error(f"خطأ: {e}")
     st.stop()
 
 # =================== هيدر ===================
@@ -237,9 +252,18 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# =================== القائمة الجانبية - محادثاتي ===================
+# =================== القائمة الجانبية ===================
 get_chats()
 with st.sidebar:
+    st.markdown(f"👤 {st.session_state.user_info.get('email','')}")
+    if st.button("🚪 تسجيل خروج", use_container_width=True):
+        try:
+            if supabase: supabase.auth.sign_out()
+        except Exception: pass
+        st.session_state.logged_in = False
+        st.session_state.messages = []
+        st.rerun()
+    st.divider()
     st.markdown("### 💬 محادثاتي")
     if st.button("➕ محادثة جديدة", use_container_width=True):
         new_chat()
@@ -276,7 +300,6 @@ with tabs[0]:
     for i, m in enumerate(st.session_state.messages):
         role = "user" if m["role"] == "user" else "ai"
         st.markdown(f'<div class="msg-row {role}"><div class="bubble">{m["content"]}<div class="msg-time">الآن ✓✓</div></div></div>', unsafe_allow_html=True)
-        # أزرار نسخ ورد - جنب بعض
         bc1, bc2 = st.columns([1, 1])
         with bc1:
             if st.button("📋 نسخ", key=f"copy_{i}", use_container_width=True):
@@ -286,7 +309,6 @@ with tabs[0]:
                 st.session_state.reply_to = m["content"]
                 st.rerun()
     st.markdown('</div>', unsafe_allow_html=True)
-
     if st.session_state.get("show_upload") == "gallery":
         up = st.file_uploader("اختر صورة أو ملف", type=["png", "jpg", "jpeg", "pdf", "txt"], key="up_gallery")
         if up is not None:
@@ -309,7 +331,6 @@ with tabs[0]:
                         st.rerun()
                     else: st.error(err)
                 except Exception as e: st.error(str(e))
-
     if st.session_state.get("show_upload") == "cam":
         cam = st.camera_input("التقط صورة", key="cam_input")
         if cam is not None and st.button("📤 ارسل الصورة", use_container_width=True, key="bar_send_cam"):
@@ -324,7 +345,6 @@ with tabs[0]:
                 st.session_state.show_upload = None
                 st.rerun()
             else: st.error(err)
-
     if st.session_state.get("show_upload") == "voice":
         st.write("🎤 سجل صوتك:")
         voice = st.audio_input("اضغط للتسجيل", key="voice_input")
@@ -347,8 +367,6 @@ with tabs[0]:
                             st.rerun()
                         else: st.error(f"❌ {err}")
                     except Exception as e: st.error(f"خطأ: {e}")
-
-    # شريط الكتابة - جنب بعض
     col_write, col_attach, col_cam, col_mic, col_send = st.columns([6, 1, 1, 1, 1])
     with col_write:
         prompt = st.text_input("مراسلة", placeholder="مراسلة...", key="wa_input", label_visibility="collapsed")
@@ -363,7 +381,6 @@ with tabs[0]:
             st.session_state.show_upload = "voice"; st.rerun()
     with col_send:
         send_wa = st.button("➤", use_container_width=True, key="wa_send")
-
     if send_wa and prompt and prompt.strip() != "":
         reply_context = ""
         if st.session_state.get("reply_to"):
