@@ -400,8 +400,8 @@ with tab1:
         st.write("🎤 سجل صوتك:")
         voice = st.audio_input("اضغط للتسجيل", key="voice_input")
         if voice is not None:
-            st.audio(voice)
-                        if st.button("📤 ارسل الصوت", use_container_width=True, key="bar_send_voice"):
+            st.audio(voice) 
+            if st.button("📤 ارسل الصوت", use_container_width=True, key="bar_send_voice"):
                 with st.spinner("جالس أسمعك..."):
                     try:
                         tmp_voice = f"/tmp/voice_{int(time.time())}.wav"
