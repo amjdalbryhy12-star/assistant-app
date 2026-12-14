@@ -169,7 +169,11 @@ input, textarea, select { width:100%; padding:12px; border-radius:10px; border:n
 </div>
 
 <script>
-let GEMINI_KEY = "حط مفتاح Gemini هنا";
+let GROQ_KEY = localStorage.getItem("groq_key");
+if(!GROQ_KEY){
+  GROQ_KEY = prompt("حط مفتاح Groq هنا:");
+  localStorage.setItem("groq_key", GROQ_KEY);
+  }
 let memory = JSON.parse(localStorage.getItem("memory")||"{}");
 let chats = JSON.parse(localStorage.getItem("chats")||"[]");
 
