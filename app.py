@@ -446,8 +446,9 @@ for key, default in {
 
 
 if not st.session_state.logged_in:
-    login_screen()
-
+    login_screen() 
+    st.stop()
+    
 
 st.title("✨ KARRAR AI")
 
