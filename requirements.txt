@@ -1,8 +1,8 @@
 streamlit
-google-generativeai
+google-genai
 groq
 supabase
-PyPDF2
-Pillow
 requests
-streamlit-option-menu
+pillow
+pypdf
+beautifulsoup4
