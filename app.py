@@ -27,7 +27,7 @@ GROQ_KEY = get_secret("GROQ_API_KEY")
 SUPABASE_URL = get_secret("SUPABASE_URL")
 SUPABASE_KEY = get_secret("SUPABASE_KEY")
 
-GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = get_secret("GEMINI_MODEL",  "gemini-4-hydrogen")
 GROQ_MODEL = get_secret("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 
