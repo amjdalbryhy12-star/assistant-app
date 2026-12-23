@@ -105,7 +105,7 @@ def ask_ai(prompt, provider="Gemini", history=None):
                 model=GROQ_MODEL,
                 messages=messages,
                 temperature=0.6,
-                max_tokens=4000
+                max_tokens=18000
             )
 
             return response.choices[0].message.content or "", None
@@ -183,7 +183,7 @@ def ask_ai(prompt, provider="Gemini", history=None):
                     "أجب بلغة المستخدم."
                 ),
                 temperature=0.6,
-                max_output_tokens=4000
+                max_output_tokens=18000
             )
         )
 
