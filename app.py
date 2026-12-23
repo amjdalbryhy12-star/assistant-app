@@ -852,6 +852,7 @@ with tabs[5]:
             st.error("أضف GEMINI_API_KEY.")
 
         else:
+            import urllib.parse, random, requests, io; from PIL import Image; url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(image_prompt) + "?width=1024&height=1024&nologo=true&model=flux&seed=" + str(random.randint(1,999999)); r = requests.get(url, timeout=90); r.raise_for_status(); generated = Image.open(io.BytesIO(r.content)); st.image(generated); buf = io.BytesIO(); generated.save(buf, format="PNG"); st.download_button("Download Image", buf.getvalue(), "karrar_image.png"); st.stop()
             try:
                 from google.genai import types
 
